@@ -9,7 +9,6 @@ import PayoutAddress from '../components/PayoutAddress'
 import CurrencyInput from '../components/CurrencyInput'
 import { VN_BANKS } from '../lib/banks'
 
-// Nhóm hàng cho bảng Kê khai (tạm — chờ danh sách chính thức từ khách)
 const NHOM_HANG = ['Thực phẩm khô', 'Quần áo', 'Mỹ phẩm', 'Điện tử', 'Thuốc / Vitamin', 'Đồ gia dụng', 'Khác']
 
 const BANK_METHOD = 'Chuyển khoản ngân hàng'
@@ -20,7 +19,7 @@ const EMPTY = {
   ben: { phone: '', phone2: '', last: '', first: '', last2: '', first2: '', country: 'Vietnam', state: '', city: '', zip: '', province: '', delivery: BANK_METHOD, addr: '', payoutAddr: '' },
   bank: { name: '', account: '', holder: '', branch: '' },
   tx: { send: '0.00', rate: '1.00', cur: 'VND', taxPct: '1', feePct: '3', pay: 'Tiền mặt', memo: '' },
-  orderType: 'money', // 'money' = gửi tiền | 'cargo' = gửi hàng
+  orderType: 'money',
   cargo: { service: '', pieces: '', desc: '', goodsType: '', weight: '', reason: '', freightPerLb: '0.00', goodsValue: '0.00', box: '', surcharge: '0.00', insurance: '0.00', insurancePct: '', pay: '', items: [], allowMsg: false, msg: '' },
   employee: '',
   status: 'pending',
@@ -32,8 +31,6 @@ export default function CreateOrder() {
   const { t } = useTranslation()
   const { orders, addOrder, updateOrder } = useOrders()
   const { user, displayName, isAdmin } = useAuth()
-  // "Nhân viên nhận đơn" = TÊN NHÂN VIÊN của tài khoản đang đăng nhập.
-  // Không dùng username/email — nếu tài khoản chưa đặt tên thì ô để trống.
   const me = (displayName || '').trim()
   const myUserId = user?.id || null
   const editing = Boolean(id)
@@ -41,13 +38,11 @@ export default function CreateOrder() {
   const [form, setForm] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
 
-  // Tạo đơn mới: tự điền "Nhân viên nhận đơn" = tên tài khoản đang đăng nhập
   useEffect(() => {
     if (editing) return
     if (me) setForm((f) => (f.employee ? f : { ...f, employee: me }))
   }, [me, editing])
 
-  // Gợi ý người gửi/người nhận cũ theo Tên / Họ / Số điện thoại (lấy từ đơn đã lưu)
   const [sSug, setSSug] = useState([])
   const [sOpen, setSOpen] = useState(false)
   const [rSug, setRSug] = useState([])
@@ -62,100 +57,147 @@ export default function CreateOrder() {
     const ph = (p.phone || '').trim().toLowerCase()
     const fn = (p.first || '').trim().toLowerCase()
     const ln = (p.last || '').trim().toLowerCase()
+
     if (ph.replace(/\D/g, '').length < 3 && fn.length < 2 && ln.length < 2) return []
+
     const seen = new Set()
     const out = []
+
     for (const o of orders) {
       const x = side === 'sender' ? o.sender : o.ben
       if (!x) continue
+
       const ok =
         (ph && (x.phone || '').toLowerCase().includes(ph)) ||
         (fn && (x.first || '').toLowerCase().includes(fn)) ||
         (ln && (x.last || '').toLowerCase().includes(ln))
+
       if (!ok) continue
-      // Khoá theo cả CẶP gửi–nhận để mỗi gợi ý là một đơn riêng
+
       const s = o.sender || {}, b = o.ben || {}
       const key = (s.phone || '') + '|' + (s.first || '') + '|' + (s.last || '') + '#' +
         (b.phone || '') + '|' + (b.first || '') + '|' + (b.last || '')
+
       if (seen.has(key)) continue
       seen.add(key)
-      // p = người khớp để hiển thị dòng chính; other = người đối ứng; order = đơn đầy đủ
+
       out.push({ p: x, other: side === 'sender' ? b : s, order: o })
       if (out.length >= 6) break
     }
+
     return out
   }
 
   useEffect(() => {
-    if (suppressRef.current) { suppressRef.current = false; return }
+    if (suppressRef.current) {
+      suppressRef.current = false
+      return
+    }
+
     const h = setTimeout(() => {
       const rows = matchPeople('sender')
-      setSSug(rows); setSOpen(rows.length > 0 && sFocusRef.current)
+      setSSug(rows)
+      setSOpen(rows.length > 0 && sFocusRef.current)
     }, 300)
+
     return () => clearTimeout(h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.sender.phone, form.sender.first, form.sender.last])
 
   useEffect(() => {
-    if (suppressRRef.current) { suppressRRef.current = false; return }
+    if (suppressRRef.current) {
+      suppressRRef.current = false
+      return
+    }
+
     const h = setTimeout(() => {
       const rows = matchPeople('ben')
-      setRSug(rows); setROpen(rows.length > 0 && rFocusRef.current)
+      setRSug(rows)
+      setROpen(rows.length > 0 && rFocusRef.current)
     }, 300)
+
     return () => clearTimeout(h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.ben.phone, form.ben.first, form.ben.last])
 
-  // Bấm 1 gợi ý -> điền CẢ người gửi + người nhận (và ngân hàng) từ đơn cũ
   function pickPair(order) {
     if (!order) return
+
     suppressRef.current = true
     suppressRRef.current = true
+
     const s = order.sender || {}
     const b = order.ben || {}
+
     setForm((f) => ({
       ...f,
       sender: {
         ...f.sender,
-        phone: s.phone || '', first: s.first || '', last: s.last || '', middle: s.middle || '',
-        country: s.country || f.sender.country, state: s.state || '', city: s.city || '', zip: s.zip || '',
-        addr: s.addr || '', msg: s.msg ?? f.sender.msg, note: s.note ?? f.sender.note,
+        phone: s.phone || '',
+        first: s.first || '',
+        last: s.last || '',
+        middle: s.middle || '',
+        country: s.country || f.sender.country,
+        state: s.state || '',
+        city: s.city || '',
+        zip: s.zip || '',
+        addr: s.addr || '',
+        msg: s.msg ?? f.sender.msg,
+        note: s.note ?? f.sender.note,
       },
       ben: {
         ...f.ben,
-        phone: b.phone || '', phone2: b.phone2 || '', first: b.first || '', last: b.last || '',
-        country: b.country || f.ben.country, state: b.state || '', city: b.city || '', zip: b.zip || '',
-        province: b.province || b.state || '', delivery: b.delivery || f.ben.delivery,
-        addr: b.addr || '', payoutAddr: b.payoutAddr || '',
+        phone: b.phone || '',
+        phone2: b.phone2 || '',
+        first: b.first || '',
+        last: b.last || '',
+        country: b.country || f.ben.country,
+        state: b.state || '',
+        city: b.city || '',
+        zip: b.zip || '',
+        province: b.province || b.state || '',
+        delivery: b.delivery || f.ben.delivery,
+        addr: b.addr || '',
+        payoutAddr: b.payoutAddr || '',
       },
       bank: order.bank ? { ...order.bank } : f.bank,
     }))
-    setSSug([]); setSOpen(false)
-    setRSug([]); setROpen(false)
+
+    setSSug([])
+    setSOpen(false)
+    setRSug([])
+    setROpen(false)
   }
 
   useEffect(() => {
     if (editing) {
       const r = orders.find((o) => String(o.id) === String(id))
+
       if (r) {
         suppressRef.current = true
         suppressRRef.current = true
+
         setForm({
           status: r.status,
           orderType: r.orderType || 'money',
           cargo: { ...EMPTY.cargo, ...(r.cargo || {}) },
           sender: { ...EMPTY.sender, ...r.sender },
           ben: {
-            ...EMPTY.ben, ...r.ben,
+            ...EMPTY.ben,
+            ...r.ben,
             delivery: [CASH_METHOD, BANK_METHOD].includes(r.ben.delivery)
               ? r.ben.delivery
               : (r.bank?.name ? BANK_METHOD : CASH_METHOD),
           },
           bank: { ...EMPTY.bank, ...r.bank },
           tx: {
-            send: r.tx.send, rate: r.tx.rate || 1, cur: r.tx.cur || 'VND',
-            taxPct: r.tx.taxPct ?? 1, feePct: r.tx.feePct ?? 3,
-            pay: r.tx.pay, memo: r.tx.memo,
+            send: r.tx.send,
+            rate: r.tx.rate || 1,
+            cur: r.tx.cur || 'VND',
+            taxPct: r.tx.taxPct ?? 1,
+            feePct: r.tx.feePct ?? 3,
+            pay: r.tx.pay,
+            memo: r.tx.memo,
           },
           employee: r.employee || '',
         })
@@ -165,30 +207,63 @@ export default function CreateOrder() {
     }
   }, [id, editing, orders])
 
-  const set = (group, key, value) => setForm((f) => ({ ...f, [group]: { ...f[group], [key]: value } }))
+  const set = (group, key, value) => setForm((f) => ({
+    ...f,
+    [group]: { ...f[group], [key]: value },
+  }))
 
-  // ===== Kê khai hàng hoá (bảng dòng sản phẩm) =====
+  // KÊ KHAI HÀNG HOÁ
+
   const cargoItems = form.cargo.items || []
-  const setCargoItems = (items) => set('cargo', 'items', items)
-  const addCargoItem = () => setCargoItems([...cargoItems, { product: '', qty: '1', price: '0.00' }])
-  const updateCargoItem = (i, k, v) => setCargoItems(cargoItems.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)))
-  const removeCargoItem = (i) => setCargoItems(cargoItems.filter((_, idx) => idx !== i))
-  const cargoDeclareTotal = cargoItems.reduce((s, it) => s + num(it.qty) * num(it.price), 0)
 
-  // Bảo hiểm theo % giá trị kê khai. Nếu chưa chọn %, giữ cách nhập thủ công cũ.
+  const setCargoItems = (items) => set('cargo', 'items', items)
+
+  const addCargoItem = () => setCargoItems([
+    ...cargoItems,
+    { product: '', qty: '1', price: '0.00' },
+  ])
+
+  const updateCargoItem = (i, k, v) =>
+    setCargoItems(cargoItems.map((it, idx) =>
+      idx === i ? { ...it, [k]: v } : it
+    ))
+
+  const removeCargoItem = (i) =>
+    setCargoItems(cargoItems.filter((_, idx) => idx !== i))
+
+  const cargoDeclareTotal = cargoItems.reduce(
+    (s, it) => s + num(it.qty) * num(it.price), 0
+  )
+
+  // TÍNH BẢO HIỂM
+
   const insurancePct = Number(form.cargo.insurancePct || 0)
-  const useInsurancePct = Number.isInteger(insurancePct) && insurancePct >= 1 && insurancePct <= 100
+
+  const useInsurancePct =
+    Number.isInteger(insurancePct) &&
+    insurancePct >= 1 &&
+    insurancePct <= 100
+
   const cargoInsurance = useInsurancePct
     ? Math.round((cargoDeclareTotal * insurancePct / 100 + Number.EPSILON) * 100) / 100
     : num(form.cargo.insurance)
 
-  // Cargo: tính tiền cước, tổng phí, tổng cước
-  const cargoFreight = num(form.cargo.weight) * num(form.cargo.freightPerLb)
-  const cargoTotalFee = cargoFreight + num(form.cargo.surcharge) + cargoInsurance
-  const cargoTotalCost = cargoTotalFee + cargoDeclareTotal + num(form.cargo.goodsValue)
+  const cargoFreight =
+    num(form.cargo.weight) * num(form.cargo.freightPerLb)
+
+  const cargoTotalFee =
+    cargoFreight + num(form.cargo.surcharge) + cargoInsurance
+
+  const cargoTotalCost =
+    cargoTotalFee + cargoDeclareTotal + num(form.cargo.goodsValue)
 
   const setInsuranceManual = (v) => setForm((f) => ({
-    ...f, cargo: { ...f.cargo, insurance: v, insurancePct: '' },
+    ...f,
+    cargo: {
+      ...f.cargo,
+      insurance: v,
+      insurancePct: '',
+    },
   }))
 
   const setInsurancePct = (v) => setForm((f) => ({
@@ -196,8 +271,9 @@ export default function CreateOrder() {
     cargo: {
       ...f.cargo,
       insurancePct: v,
-      // Khi bỏ chọn %, giữ số tiền đang hiển thị để không đổi phí bất ngờ.
-      insurance: v === '' ? cargoInsurance.toFixed(2) : f.cargo.insurance,
+      insurance: v === ''
+        ? cargoInsurance.toFixed(2)
+        : f.cargo.insurance,
     },
   }))
 
@@ -210,49 +286,77 @@ export default function CreateOrder() {
 
   const computed = useMemo(() => {
     const send = num(form.tx.send)
-    const receive = form.tx.cur === 'USD' ? send : send * num(form.tx.rate)
+    const receive = form.tx.cur === 'USD'
+      ? send
+      : send * num(form.tx.rate)
+
     const tax = send * (num(form.tx.taxPct) / 100)
     const fee = send * (num(form.tx.feePct) / 100)
     const total = send + tax + fee
+
     return { receive, tax, fee, total }
   }, [form.tx])
 
   async function save() {
     const miss = []
+
     if (!form.sender.phone.trim()) miss.push(t('order.senderInfo'))
-    if (!form.sender.first.trim() || !form.sender.last.trim()) miss.push(t('order.firstName'))
+
+    if (!form.sender.first.trim() || !form.sender.last.trim())
+      miss.push(t('order.firstName'))
+
     if (!form.sender.addr.trim()) miss.push(t('order.address'))
     if (!form.ben.phone.trim()) miss.push(t('order.receiverInfo'))
-    if (!form.ben.first.trim() || !form.ben.last.trim()) miss.push(t('order.firstName'))
-    if (isMoney && num(form.tx.send) <= 0) miss.push(t('order.sendAmount'))
+
+    if (!form.ben.first.trim() || !form.ben.last.trim())
+      miss.push(t('order.firstName'))
+
+    if (isMoney && num(form.tx.send) <= 0)
+      miss.push(t('order.sendAmount'))
+
     const employeeName = (form.employee || '').trim() || me
+
     if (!employeeName) miss.push(t('order.employee'))
+
     if (miss.length) {
       alert(t('order.fillRequired') + miss.join(', '))
       return
     }
+
     const payload = {
       status: form.status,
       orderType: form.orderType,
       sender: { ...form.sender },
       ben: { ...form.ben },
-      bank: (isMoney && isBank) ? { ...form.bank } : { name: '', account: '', holder: '', branch: '' },
+      bank: (isMoney && isBank)
+        ? { ...form.bank }
+        : { name: '', account: '', holder: '', branch: '' },
       cargo: isMoney ? null : {
         ...form.cargo,
-        insurance: useInsurancePct ? cargoInsurance.toFixed(2) : form.cargo.insurance,
+        insurance: useInsurancePct
+          ? cargoInsurance.toFixed(2)
+          : form.cargo.insurance,
       },
       tx: {
-        send: num(form.tx.send), rate: isVnd ? num(form.tx.rate) : 1, receive: computed.receive,
+        send: num(form.tx.send),
+        rate: isVnd ? num(form.tx.rate) : 1,
+        receive: computed.receive,
         cur: form.tx.cur,
-        taxPct: num(form.tx.taxPct), feePct: num(form.tx.feePct),
-        tax: computed.tax, fee: computed.fee,
-        pay: form.tx.pay, total: computed.total, memo: form.tx.memo.trim(),
+        taxPct: num(form.tx.taxPct),
+        feePct: num(form.tx.feePct),
+        tax: computed.tax,
+        fee: computed.fee,
+        pay: form.tx.pay,
+        total: computed.total,
+        memo: form.tx.memo.trim(),
       },
       employee: employeeName,
       received_by_user_id: myUserId,
       received_by_employee_name: employeeName,
     }
+
     setBusy(true)
+
     try {
       if (editing) {
         await updateOrder(id, payload)
@@ -272,27 +376,62 @@ export default function CreateOrder() {
 
   return (
     <div className="order-form">
-      <div className="viewtitle">{editing ? t('order.editTitle') : t('order.createTitle')}</div>
+
+      <div className="viewtitle">
+        {editing ? t('order.editTitle') : t('order.createTitle')}
+      </div>
+
       <div className="viewsub">{t('order.subtitle')}</div>
 
-      {/* SENDER */}
+      {/* NGƯỜI GỬI */}
+
       <div className="panel panel--sender">
         <div className="phead">{t('order.senderInfo')}</div>
+
         <div className="pbody">
-          <div className="field"><label>{t('order.phone')} <span className="r">*</span></label>
+          <div className="field">
+            <label>
+              {t('order.phone')} <span className="r">*</span>
+            </label>
+
             <div className="ac-wrap">
-              <input type="tel" value={form.sender.phone} autoComplete="off"
+              <input
+                type="tel"
+                value={form.sender.phone}
+                autoComplete="off"
                 onChange={(e) => set('sender', 'phone', e.target.value)}
-                onFocus={() => { sFocusRef.current = true; if (sSug.length) setSOpen(true) }}
-                onBlur={() => { sFocusRef.current = false; setTimeout(() => setSOpen(false), 150) }} />
+                onFocus={() => {
+                  sFocusRef.current = true
+                  if (sSug.length) setSOpen(true)
+                }}
+                onBlur={() => {
+                  sFocusRef.current = false
+                  setTimeout(() => setSOpen(false), 150)
+                }}
+              />
+
               {sOpen && sSug.length > 0 && (
                 <ul className="ac-list">
                   {sSug.map((s, i) => (
-                    <li key={i} className="ac-item" onMouseDown={(e) => { e.preventDefault(); pickPair(s.order) }}>
+                    <li
+                      key={i}
+                      className="ac-item"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        pickPair(s.order)
+                      }}
+                    >
                       <span className="ac-phone">{s.p.phone}</span>
-                      <span className="ac-name">{`${s.p.first} ${s.p.last}`.trim()}</span>
+
+                      <span className="ac-name">
+                        {`${s.p.first} ${s.p.last}`.trim()}
+                      </span>
+
                       {(s.other?.first || s.other?.last || s.other?.phone) && (
-                        <span className="ac-addr">→ Nhận: {`${s.other.first || ''} ${s.other.last || ''}`.trim()}{s.other.phone ? ` (${s.other.phone})` : ''}</span>
+                        <span className="ac-addr">
+                          → Nhận: {`${s.other.first || ''} ${s.other.last || ''}`.trim()}
+                          {s.other.phone ? ` (${s.other.phone})` : ''}
+                        </span>
                       )}
                     </li>
                   ))}
@@ -300,48 +439,117 @@ export default function CreateOrder() {
               )}
             </div>
           </div>
+
           <div className="grid-3">
-            <div className="field tight"><label>{t('order.lastName')} <span className="r">*</span></label>
-              <input value={form.sender.last} onChange={(e) => set('sender', 'last', e.target.value)} /></div>
-            <div className="field tight"><label>{t('order.firstName')} <span className="r">*</span></label>
-              <input value={form.sender.first} onChange={(e) => set('sender', 'first', e.target.value)} /></div>
-            <div className="field tight"><label>{t('order.middleName')}</label>
-              <input value={form.sender.middle} onChange={(e) => set('sender', 'middle', e.target.value)} /></div>
+            <div className="field tight">
+              <label>
+                {t('order.lastName')} <span className="r">*</span>
+              </label>
+              <input
+                value={form.sender.last}
+                onChange={(e) => set('sender', 'last', e.target.value)}
+              />
+            </div>
+
+            <div className="field tight">
+              <label>
+                {t('order.firstName')} <span className="r">*</span>
+              </label>
+              <input
+                value={form.sender.first}
+                onChange={(e) => set('sender', 'first', e.target.value)}
+              />
+            </div>
+
+            <div className="field tight">
+              <label>{t('order.middleName')}</label>
+              <input
+                value={form.sender.middle}
+                onChange={(e) => set('sender', 'middle', e.target.value)}
+              />
+            </div>
           </div>
+
           <div style={{ marginTop: 12 }}>
-            <AddressFields value={form.sender} onField={setSenderField} idPrefix="s" />
+            <AddressFields
+              value={form.sender}
+              onField={setSenderField}
+              idPrefix="s"
+            />
           </div>
+
           <div className="field full tight" style={{ marginTop: 12 }}>
             <label>{t('order.message')}</label>
-            <textarea maxLength={75} value={form.sender.msg} onChange={(e) => set('sender', 'msg', e.target.value)} />
-            <span className="hint">{msgLeft} {t('order.charsLeft')}</span>
+            <textarea
+              maxLength={75}
+              value={form.sender.msg}
+              onChange={(e) => set('sender', 'msg', e.target.value)}
+            />
+            <span className="hint">
+              {msgLeft} {t('order.charsLeft')}
+            </span>
           </div>
+
           <div className="field full tight" style={{ marginTop: 12 }}>
             <label>{t('order.senderNote')}</label>
-            <textarea value={form.sender.note} onChange={(e) => set('sender', 'note', e.target.value)} />
+            <textarea
+              value={form.sender.note}
+              onChange={(e) => set('sender', 'note', e.target.value)}
+            />
           </div>
         </div>
       </div>
 
-      {/* RECEIVER */}
+      {/* NGƯỜI NHẬN */}
+
       <div className="panel panel--receiver">
         <div className="phead">{t('order.receiverInfo')}</div>
+
         <div className="pbody">
           <div className="grid">
-            <div className="field"><label>{t('order.phone')} <span className="r">*</span></label>
+            <div className="field">
+              <label>
+                {t('order.phone')} <span className="r">*</span>
+              </label>
+
               <div className="ac-wrap">
-                <input type="tel" value={form.ben.phone} autoComplete="off"
+                <input
+                  type="tel"
+                  value={form.ben.phone}
+                  autoComplete="off"
                   onChange={(e) => set('ben', 'phone', e.target.value)}
-                  onFocus={() => { rFocusRef.current = true; if (rSug.length) setROpen(true) }}
-                  onBlur={() => { rFocusRef.current = false; setTimeout(() => setROpen(false), 150) }} />
+                  onFocus={() => {
+                    rFocusRef.current = true
+                    if (rSug.length) setROpen(true)
+                  }}
+                  onBlur={() => {
+                    rFocusRef.current = false
+                    setTimeout(() => setROpen(false), 150)
+                  }}
+                />
+
                 {rOpen && rSug.length > 0 && (
                   <ul className="ac-list">
                     {rSug.map((s, i) => (
-                      <li key={i} className="ac-item" onMouseDown={(e) => { e.preventDefault(); pickPair(s.order) }}>
+                      <li
+                        key={i}
+                        className="ac-item"
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          pickPair(s.order)
+                        }}
+                      >
                         <span className="ac-phone">{s.p.phone}</span>
-                        <span className="ac-name">{`${s.p.first} ${s.p.last}`.trim()}</span>
+
+                        <span className="ac-name">
+                          {`${s.p.first} ${s.p.last}`.trim()}
+                        </span>
+
                         {(s.other?.first || s.other?.last || s.other?.phone) && (
-                          <span className="ac-addr">← Gửi: {`${s.other.first || ''} ${s.other.last || ''}`.trim()}{s.other.phone ? ` (${s.other.phone})` : ''}</span>
+                          <span className="ac-addr">
+                            ← Gửi: {`${s.other.first || ''} ${s.other.last || ''}`.trim()}
+                            {s.other.phone ? ` (${s.other.phone})` : ''}
+                          </span>
                         )}
                       </li>
                     ))}
@@ -349,43 +557,95 @@ export default function CreateOrder() {
                 )}
               </div>
             </div>
-            <div className="field"><label>{t('order.otherPhone')}</label>
-              <input type="tel" value={form.ben.phone2} onChange={(e) => set('ben', 'phone2', e.target.value)} /></div>
-          </div>
-          <div className="grid">
-            <div className="field tight"><label>{t('order.lastName')} <span className="r">*</span></label>
-              <input value={form.ben.last} onChange={(e) => set('ben', 'last', e.target.value)} /></div>
-            <div className="field tight"><label>{t('order.firstName')} <span className="r">*</span></label>
-              <input value={form.ben.first} onChange={(e) => set('ben', 'first', e.target.value)} /></div>
-          </div>
-          <div style={{ marginTop: 12 }}>
-            <AddressFields value={form.ben} onField={setBenField} idPrefix="b" />
-          </div>
 
-          {/* CHỌN: Gửi tiền hay Gửi hàng */}
-          <div className="field" style={{ marginTop: 14 }}>
-            <label>Loại dịch vụ / Service <span className="r">*</span></label>
-            <div className="seg-toggle">
-              <button type="button" className={'seg-btn' + (form.orderType === 'money' ? ' on' : '')}
-                onClick={() => setForm((f) => ({ ...f, orderType: 'money' }))}>Gửi tiền</button>
-              <button type="button" className={'seg-btn' + (form.orderType === 'cargo' ? ' on' : '')}
-                onClick={() => setForm((f) => ({ ...f, orderType: 'cargo' }))}>Gửi hàng</button>
+            <div className="field">
+              <label>{t('order.otherPhone')}</label>
+              <input
+                type="tel"
+                value={form.ben.phone2}
+                onChange={(e) => set('ben', 'phone2', e.target.value)}
+              />
             </div>
           </div>
 
-          {/* Gửi tiền: hình thức nhận tiền */}
+          <div className="grid">
+            <div className="field tight">
+              <label>
+                {t('order.lastName')} <span className="r">*</span>
+              </label>
+              <input
+                value={form.ben.last}
+                onChange={(e) => set('ben', 'last', e.target.value)}
+              />
+            </div>
+
+            <div className="field tight">
+              <label>
+                {t('order.firstName')} <span className="r">*</span>
+              </label>
+              <input
+                value={form.ben.first}
+                onChange={(e) => set('ben', 'first', e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <AddressFields
+              value={form.ben}
+              onField={setBenField}
+              idPrefix="b"
+            />
+          </div>
+
+          <div className="field" style={{ marginTop: 14 }}>
+            <label>
+              Loại dịch vụ / Service <span className="r">*</span>
+            </label>
+
+            <div className="seg-toggle">
+              <button
+                type="button"
+                className={'seg-btn' + (form.orderType === 'money' ? ' on' : '')}
+                onClick={() => setForm((f) => ({
+                  ...f,
+                  orderType: 'money',
+                }))}
+              >
+                Gửi tiền
+              </button>
+
+              <button
+                type="button"
+                className={'seg-btn' + (form.orderType === 'cargo' ? ' on' : '')}
+                onClick={() => setForm((f) => ({
+                  ...f,
+                  orderType: 'cargo',
+                }))}
+              >
+                Gửi hàng
+              </button>
+            </div>
+          </div>
+
           {isMoney && (
             <div className="field" style={{ marginTop: 12 }}>
               <label>{t('order.deliveryMethod')}</label>
-              <select value={form.ben.delivery} onChange={(e) => set('ben', 'delivery', e.target.value)}>
+
+              <select
+                value={form.ben.delivery}
+                onChange={(e) => set('ben', 'delivery', e.target.value)}
+              >
                 <option>{CASH_METHOD}</option>
                 <option>{BANK_METHOD}</option>
               </select>
             </div>
           )}
+
           {isMoney && !isBank && (
             <div className="field full" style={{ marginTop: 12 }}>
               <label>{t('order.payoutAddress')}</label>
+
               <PayoutAddress
                 value={form.ben.payoutAddr}
                 onChange={(v) => set('ben', 'payoutAddr', v)}
@@ -396,242 +656,609 @@ export default function CreateOrder() {
         </div>
       </div>
 
-      {/* BANK (chỉ khi gửi tiền + chuyển khoản ngân hàng) */}
+      {/* NGÂN HÀNG */}
+
       {isMoney && isBank && (
         <div className="panel panel--bank">
           <div className="phead">{t('order.bankInfo')}</div>
+
           <div className="pbody">
-            <div className="field"><label>{t('order.bankName')}</label>
-              <input list="vn-bank-list" value={form.bank.name} onChange={(e) => set('bank', 'name', e.target.value)} placeholder="Vietcombank" autoComplete="off" />
+            <div className="field">
+              <label>{t('order.bankName')}</label>
+
+              <input
+                list="vn-bank-list"
+                value={form.bank.name}
+                onChange={(e) => set('bank', 'name', e.target.value)}
+                placeholder="Vietcombank"
+                autoComplete="off"
+              />
+
               <datalist id="vn-bank-list">
-                {VN_BANKS.map((b) => <option key={b} value={b} />)}
+                {VN_BANKS.map((b) => (
+                  <option key={b} value={b} />
+                ))}
               </datalist>
             </div>
+
             <div className="grid">
-              <div className="field tight"><label>{t('order.accountNumber')}</label>
-                <input inputMode="numeric" value={form.bank.account} onChange={(e) => set('bank', 'account', e.target.value)} /></div>
-              <div className="field tight"><label>{t('order.accountHolder')}</label>
-                <input value={form.bank.holder} onChange={(e) => set('bank', 'holder', e.target.value)} /></div>
+              <div className="field tight">
+                <label>{t('order.accountNumber')}</label>
+
+                <input
+                  inputMode="numeric"
+                  value={form.bank.account}
+                  onChange={(e) => set('bank', 'account', e.target.value)}
+                />
+              </div>
+
+              <div className="field tight">
+                <label>{t('order.accountHolder')}</label>
+
+                <input
+                  value={form.bank.holder}
+                  onChange={(e) => set('bank', 'holder', e.target.value)}
+                />
+              </div>
             </div>
+
             <div className="field full" style={{ marginTop: 12 }}>
               <label>{t('order.branch')}</label>
-              <input value={form.bank.branch} onChange={(e) => set('bank', 'branch', e.target.value)} />
+
+              <input
+                value={form.bank.branch}
+                onChange={(e) => set('bank', 'branch', e.target.value)}
+              />
             </div>
           </div>
         </div>
       )}
 
-      {/* TRANSACTION (gửi tiền) */}
+      {/* GỬI TIỀN */}
+
       {isMoney && (
-      <div className="panel panel--tx">
-        <div className="phead">{t('order.txInfo')}</div>
-        <div className="pbody">
-          <div className="field"><label>{t('order.sendAmount')} <span className="r">*</span></label>
-            <CurrencyInput value={form.tx.send} onChange={(v) => set('tx', 'send', v)} unit="USD" />
+        <div className="panel panel--tx">
+          <div className="phead">{t('order.txInfo')}</div>
+
+          <div className="pbody">
+            <div className="field">
+              <label>
+                {t('order.sendAmount')} <span className="r">*</span>
+              </label>
+
+              <CurrencyInput
+                value={form.tx.send}
+                onChange={(v) => set('tx', 'send', v)}
+                unit="USD"
+              />
+            </div>
+
+            <div className="grid">
+              <div className="field">
+                <label>{t('order.receiveCurrency')}</label>
+
+                <select
+                  value={form.tx.cur}
+                  onChange={(e) => set('tx', 'cur', e.target.value)}
+                >
+                  <option value="VND">VND</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+
+              {isVnd && (
+                <div className="field">
+                  <label>{t('order.rate')}</label>
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.0001"
+                    value={form.tx.rate}
+                    onChange={(e) => set('tx', 'rate', e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="field">
+              <label>{t('order.receiveAmount')}</label>
+
+              <CurrencyInput
+                value={fmt(computed.receive)}
+                unit={form.tx.cur}
+                readOnly
+              />
+            </div>
+
+            <div className="grid">
+              <div className="field">
+                <label>{t('order.taxPercent')}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.tx.taxPct}
+                  onChange={(e) => set('tx', 'taxPct', e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label>{t('order.feePercent')}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.tx.feePct}
+                  onChange={(e) => set('tx', 'feePct', e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid">
+              <div className="field">
+                <label>{t('order.tax')}</label>
+                <input type="text" readOnly value={fmt(computed.tax)} />
+              </div>
+
+              <div className="field">
+                <label>{t('order.fee')}</label>
+                <input type="text" readOnly value={fmt(computed.fee)} />
+              </div>
+            </div>
+
+            <div className="grid">
+              <div className="field">
+                <label>
+                  {t('order.paymentMethod')} <span className="r">*</span>
+                </label>
+
+                <select
+                  value={form.tx.pay}
+                  onChange={(e) => set('tx', 'pay', e.target.value)}
+                >
+                  <option>Tiền mặt</option>
+                  <option>Chuyển khoản</option>
+                  <option>Thẻ</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <label>{t('order.status')}</label>
+
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm((f) => ({
+                    ...f,
+                    status: e.target.value,
+                  }))}
+                >
+                  <option value="pending">{t('status.pending')}</option>
+                  <option value="processing">{t('status.processing')}</option>
+                  <option value="completed">{t('status.completed')}</option>
+                  <option value="cancelled">{t('status.cancelled')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="field">
+              <label>{t('order.total')}</label>
+              <CurrencyInput
+                value={fmt(computed.total)}
+                unit="USD"
+                readOnly
+                bold
+              />
+            </div>
+
+            <div className="field full tight">
+              <label>{t('order.memo')}</label>
+              <textarea
+                value={form.tx.memo}
+                onChange={(e) => set('tx', 'memo', e.target.value)}
+              />
+            </div>
+
+            <div className="field full tight">
+              <label>
+                {t('order.employee')} <span className="r">*</span>
+              </label>
+
+              <input
+                value={form.employee || me}
+                readOnly
+                placeholder={t('order.employee')}
+                style={{
+                  background: 'var(--bg-soft,#f1f1f4)',
+                  cursor: 'not-allowed',
+                }}
+                title="Tự lấy tên nhân viên của tài khoản đang đăng nhập"
+              />
+            </div>
           </div>
-          <div className="grid">
-            <div className="field"><label>{t('order.receiveCurrency')}</label>
-              <select value={form.tx.cur} onChange={(e) => set('tx', 'cur', e.target.value)}>
-                <option value="VND">VND</option>
-                <option value="USD">USD</option>
-              </select></div>
-            {isVnd && (
-              <div className="field"><label>{t('order.rate')}</label>
-                <input type="number" min="0" step="0.0001" value={form.tx.rate} onChange={(e) => set('tx', 'rate', e.target.value)} /></div>
-            )}
-          </div>
-          <div className="field"><label>{t('order.receiveAmount')}</label>
-            <CurrencyInput value={fmt(computed.receive)} unit={form.tx.cur} readOnly />
-          </div>
-          <div className="grid">
-            <div className="field"><label>{t('order.taxPercent')}</label>
-              <input type="number" min="0" step="0.01" value={form.tx.taxPct} onChange={(e) => set('tx', 'taxPct', e.target.value)} /></div>
-            <div className="field"><label>{t('order.feePercent')}</label>
-              <input type="number" min="0" step="0.01" value={form.tx.feePct} onChange={(e) => set('tx', 'feePct', e.target.value)} /></div>
-          </div>
-          <div className="grid">
-            <div className="field"><label>{t('order.tax')}</label>
-              <input type="text" readOnly value={fmt(computed.tax)} /></div>
-            <div className="field"><label>{t('order.fee')}</label>
-              <input type="text" readOnly value={fmt(computed.fee)} /></div>
-          </div>
-          <div className="grid">
-            <div className="field"><label>{t('order.paymentMethod')} <span className="r">*</span></label>
-              <select value={form.tx.pay} onChange={(e) => set('tx', 'pay', e.target.value)}>
-                <option>Tiền mặt</option><option>Chuyển khoản</option><option>Thẻ</option>
-              </select></div>
-            <div className="field"><label>{t('order.status')}</label>
-              <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
-                <option value="pending">{t('status.pending')}</option>
-                <option value="processing">{t('status.processing')}</option>
-                <option value="completed">{t('status.completed')}</option>
-                <option value="cancelled">{t('status.cancelled')}</option>
-              </select></div>
-          </div>
-          <div className="field"><label>{t('order.total')}</label>
-            <CurrencyInput value={fmt(computed.total)} unit="USD" readOnly bold />
-          </div>
-          <div className="field full tight"><label>{t('order.memo')}</label>
-            <textarea value={form.tx.memo} onChange={(e) => set('tx', 'memo', e.target.value)} /></div>
-          <div className="field full tight"><label>{t('order.employee')} <span className="r">*</span></label>
-            <input value={form.employee || me} readOnly
-              placeholder={t('order.employee')}
-              style={{ background: 'var(--bg-soft,#f1f1f4)', cursor: 'not-allowed' }}
-              title="Tự lấy tên nhân viên của tài khoản đang đăng nhập" /></div>
         </div>
-      </div>
       )}
 
-      {/* CARGO (gửi hàng) */}
+      {/* THÔNG TIN HÀNG HOÁ */}
+
       {!isMoney && (
         <div className="panel panel--cargo">
           <div className="phead">Thông tin hàng hoá / Cargo</div>
+
           <div className="pbody">
             <div className="grid">
-              <div className="field"><label>Dịch vụ</label>
-                <select value={form.cargo.service} onChange={(e) => set('cargo', 'service', e.target.value)}>
+              <div className="field">
+                <label>Dịch vụ</label>
+
+                <select
+                  value={form.cargo.service}
+                  onChange={(e) => set('cargo', 'service', e.target.value)}
+                >
                   <option value="">— Chọn —</option>
                   <option>D2D - Door to door</option>
                   <option>A2A - Air to air</option>
                   <option>STA - Station</option>
-                </select></div>
-              <div className="field"><label>Số kiện</label>
-                <input inputMode="numeric" value={form.cargo.pieces} onChange={(e) => set('cargo', 'pieces', e.target.value)} placeholder="1" /></div>
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Số kiện</label>
+
+                <input
+                  inputMode="numeric"
+                  value={form.cargo.pieces}
+                  onChange={(e) => set('cargo', 'pieces', e.target.value)}
+                  placeholder="1"
+                />
+              </div>
             </div>
-            <div className="field full"><label>Mô tả hàng hoá</label>
-              <textarea value={form.cargo.desc} onChange={(e) => set('cargo', 'desc', e.target.value)} /></div>
+
+            <div className="field full">
+              <label>Mô tả hàng hoá</label>
+
+              <textarea
+                value={form.cargo.desc}
+                onChange={(e) => set('cargo', 'desc', e.target.value)}
+              />
+            </div>
+
             <div className="grid">
-              <div className="field"><label>Loại hàng</label>
-                <select value={form.cargo.goodsType} onChange={(e) => set('cargo', 'goodsType', e.target.value)}>
+              <div className="field">
+                <label>Loại hàng</label>
+
+                <select
+                  value={form.cargo.goodsType}
+                  onChange={(e) => set('cargo', 'goodsType', e.target.value)}
+                >
                   <option value="">— Chọn —</option>
                   <option>Có sữa</option>
                   <option>Không có sữa</option>
                   <option>Kinh doanh</option>
-                </select></div>
-              <div className="field"><label>Trọng lượng (lbs)</label>
-                <input inputMode="decimal" value={form.cargo.weight} onChange={(e) => set('cargo', 'weight', e.target.value)} placeholder="0" /></div>
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Trọng lượng (lbs)</label>
+
+                <input
+                  inputMode="decimal"
+                  value={form.cargo.weight}
+                  onChange={(e) => set('cargo', 'weight', e.target.value)}
+                  placeholder="0"
+                />
+              </div>
             </div>
-            <div className="field full"><label>Lý do gửi hàng</label>
-              <select value={form.cargo.reason} onChange={(e) => set('cargo', 'reason', e.target.value)}>
+
+            <div className="field full">
+              <label>Lý do gửi hàng</label>
+
+              <select
+                value={form.cargo.reason}
+                onChange={(e) => set('cargo', 'reason', e.target.value)}
+              >
                 <option value="">— Chọn —</option>
                 <option>Samples (Hàng mẫu)</option>
                 <option>Gifts (Quà tặng)</option>
                 <option>Return (Hoàn trả)</option>
                 <option>Repair (Sửa chữa)</option>
                 <option>Trading (Mua bán)</option>
-              </select></div>
-            <div className="grid">
-              <div className="field"><label>Giá cước/lbs</label>
-                <CurrencyInput value={form.cargo.freightPerLb} onChange={(v) => set('cargo', 'freightPerLb', v)} unit="USD" /></div>
-              <div className="field"><label>Tiền cước (=trọng lượng×giá cước/lbs)</label>
-                <div style={{ padding: '9px 11px', background: 'var(--bg-soft,#f1f1f4)', borderRadius: '9px' }}><b>{fmt(cargoFreight)} USD</b></div></div>
+              </select>
             </div>
+
             <div className="grid">
-              <div className="field"><label>Tổng phí (=tiền cước+phụ phí+bảo hiểm)</label>
-                <div style={{ padding: '9px 11px', background: 'var(--bg-soft,#f1f1f4)', borderRadius: '9px' }}><b>{fmt(cargoTotalFee)} USD</b></div></div>
-              <div className="field"><label>Tổng cước (=tiền cước+phụ phí+bảo hiểm+tiền hàng)</label>
-                <div style={{ padding: '9px 11px', background: 'var(--bg-soft,#f1f1f4)', borderRadius: '9px' }}><b>{fmt(cargoTotalCost)} USD</b></div></div>
+              <div className="field">
+                <label>Giá cước/lbs</label>
+
+                <CurrencyInput
+                  value={form.cargo.freightPerLb}
+                  onChange={(v) => set('cargo', 'freightPerLb', v)}
+                  unit="USD"
+                />
+              </div>
+
+              <div className="field">
+                <label>Tiền cước (=trọng lượng×giá cước/lbs)</label>
+
+                <div style={{
+                  padding: '9px 11px',
+                  background: 'var(--bg-soft,#f1f1f4)',
+                  borderRadius: '9px',
+                }}>
+                  <b>{fmt(cargoFreight)} USD</b>
+                </div>
+              </div>
             </div>
-            <div className="field"><label>Tiền hàng</label>
-              <CurrencyInput value={form.cargo.goodsValue} onChange={(v) => set('cargo', 'goodsValue', v)} unit="USD" /></div>
+
             <div className="grid">
-              <div className="field"><label>Box</label>
-                <select value={form.cargo.box} onChange={(e) => set('cargo', 'box', e.target.value)}>
+              <div className="field">
+                <label>Tổng phí (=tiền cước+phụ phí+bảo hiểm)</label>
+
+                <div style={{
+                  padding: '9px 11px',
+                  background: 'var(--bg-soft,#f1f1f4)',
+                  borderRadius: '9px',
+                }}>
+                  <b>{fmt(cargoTotalFee)} USD</b>
+                </div>
+              </div>
+
+              <div className="field">
+                <label>Tổng cước (=tiền cước+phụ phí+bảo hiểm+tiền hàng)</label>
+
+                <div style={{
+                  padding: '9px 11px',
+                  background: 'var(--bg-soft,#f1f1f4)',
+                  borderRadius: '9px',
+                }}>
+                  <b>{fmt(cargoTotalCost)} USD</b>
+                </div>
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Tiền hàng</label>
+
+              <CurrencyInput
+                value={form.cargo.goodsValue}
+                onChange={(v) => set('cargo', 'goodsValue', v)}
+                unit="USD"
+              />
+            </div>
+
+            <div className="grid">
+              <div className="field">
+                <label>Box</label>
+
+                <select
+                  value={form.cargo.box}
+                  onChange={(e) => set('cargo', 'box', e.target.value)}
+                >
                   <option value="">— Chọn —</option>
                   <option>New</option>
                   <option>Used</option>
-                </select></div>
-              <div className="field"><label>Phụ phí</label>
-                <CurrencyInput value={form.cargo.surcharge} onChange={(v) => set('cargo', 'surcharge', v)} unit="USD" /></div>
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Phụ phí</label>
+
+                <CurrencyInput
+                  value={form.cargo.surcharge}
+                  onChange={(v) => set('cargo', 'surcharge', v)}
+                  unit="USD"
+                />
+              </div>
             </div>
+
             <div className="grid">
-              <div className="field"><label>Phí bảo hiểm</label>
-                <CurrencyInput value={useInsurancePct ? cargoInsurance.toFixed(2) : form.cargo.insurance}
-                  onChange={setInsuranceManual} unit="USD" /></div>
-              <div className="field"><label>Hình thức thanh toán</label>
-                <select value={form.cargo.pay} onChange={(e) => set('cargo', 'pay', e.target.value)}>
+              <div className="field">
+                <label>Phí bảo hiểm</label>
+
+                <CurrencyInput
+                  value={useInsurancePct
+                    ? cargoInsurance.toFixed(2)
+                    : form.cargo.insurance}
+                  onChange={setInsuranceManual}
+                  unit="USD"
+                />
+              </div>
+
+              <div className="field">
+                <label>Hình thức thanh toán</label>
+
+                <select
+                  value={form.cargo.pay}
+                  onChange={(e) => set('cargo', 'pay', e.target.value)}
+                >
                   <option value="">— Chọn —</option>
                   <option>Tiền mặt</option>
                   <option>Thanh toán Vn</option>
                   <option>Chưa thanh toán</option>
-                </select></div>
+                </select>
+              </div>
             </div>
+
             <div className="grid">
-              <div className="field"><label>{t('order.status')}</label>
-                <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <div className="field">
+                <label>{t('order.status')}</label>
+
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm((f) => ({
+                    ...f,
+                    status: e.target.value,
+                  }))}
+                >
                   <option value="pending">{t('status.pending')}</option>
                   <option value="processing">{t('status.processing')}</option>
                   <option value="completed">{t('status.completed')}</option>
                   <option value="cancelled">{t('status.cancelled')}</option>
-                </select></div>
-              <div className="field"><label>{t('order.employee')} <span className="r">*</span></label>
-                <input value={form.employee || me} readOnly
+                </select>
+              </div>
+
+              <div className="field">
+                <label>
+                  {t('order.employee')} <span className="r">*</span>
+                </label>
+
+                <input
+                  value={form.employee || me}
+                  readOnly
                   placeholder={t('order.employee')}
-                  style={{ background: 'var(--bg-soft,#f1f1f4)', cursor: 'not-allowed' }}
-                  title="Tự lấy theo tài khoản đang đăng nhập" /></div>
+                  style={{
+                    background: 'var(--bg-soft,#f1f1f4)',
+                    cursor: 'not-allowed',
+                  }}
+                  title="Tự lấy theo tài khoản đang đăng nhập"
+                />
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* KÊ KHAI HÀNG HOÁ (chỉ khi gửi hàng) */}
+      {/* KÊ KHAI HÀNG HOÁ */}
+
       {!isMoney && (
         <div className="panel panel--cargo">
+
           <div className="phead phead--flex">
             <span>Kê khai hàng hoá</span>
-            <button type="button" className="btn-declare" onClick={addCargoItem}>+ Kê khai</button>
+
+            <button
+              type="button"
+              className="btn-declare"
+              onClick={addCargoItem}
+            >
+              + Kê khai
+            </button>
           </div>
+
           <div className="pbody">
             <div className="declare-scroll">
+
               <table className="declare-table">
-                <thead><tr>
-                  <th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th aria-label="Xoá"></th>
-                </tr></thead>
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th>Số lượng</th>
+                    <th>Đơn giá</th>
+                    <th>Thành tiền</th>
+                    <th aria-label="Xoá"></th>
+                  </tr>
+                </thead>
+
                 <tbody>
                   {cargoItems.length === 0 ? (
-                    <tr><td colSpan={5} className="empty-row">Chưa có sản phẩm</td></tr>
+                    <tr>
+                      <td colSpan={5} className="empty-row">
+                        Chưa có sản phẩm
+                      </td>
+                    </tr>
                   ) : cargoItems.map((it, i) => (
                     <tr key={i}>
                       <td>
-                        <select value={it.product} onChange={(e) => updateCargoItem(i, 'product', e.target.value)}>
+                        <select
+                          value={it.product}
+                          onChange={(e) => updateCargoItem(i, 'product', e.target.value)}
+                        >
                           <option value="">Chọn nhóm hàng</option>
-                          {NHOM_HANG.map((g) => <option key={g} value={g}>{g}</option>)}
-                        </select></td>
-                      <td className="col-qty"><input inputMode="numeric" value={it.qty} onChange={(e) => updateCargoItem(i, 'qty', e.target.value)} /></td>
-                      <td className="col-price"><input inputMode="decimal" value={it.price} onChange={(e) => updateCargoItem(i, 'price', e.target.value)} /></td>
-                      <td className="line-total">{fmt(num(it.qty) * num(it.price))}</td>
-                      <td className="col-del"><button type="button" className="btn-del" title="Xoá dòng" onClick={() => removeCargoItem(i)}>🗑</button></td>
+
+                          {NHOM_HANG.map((g) => (
+                            <option key={g} value={g}>{g}</option>
+                          ))}
+                        </select>
+                      </td>
+
+                      <td className="col-qty">
+                        <input
+                          inputMode="numeric"
+                          value={it.qty}
+                          onChange={(e) => updateCargoItem(i, 'qty', e.target.value)}
+                        />
+                      </td>
+
+                      <td className="col-price">
+                        <input
+                          inputMode="decimal"
+                          value={it.price}
+                          onChange={(e) => updateCargoItem(i, 'price', e.target.value)}
+                        />
+                      </td>
+
+                      <td className="line-total">
+                        {fmt(num(it.qty) * num(it.price))}
+                      </td>
+
+                      <td className="col-del">
+                        <button
+                          type="button"
+                          className="btn-del"
+                          title="Xoá dòng"
+                          onClick={() => removeCargoItem(i)}
+                        >
+                          🗑
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="declare-total">Giá trị hàng hoá <b>{fmt(cargoDeclareTotal)} USD</b></div>
+
+            <div className="declare-total">
+              Giá trị hàng hoá <b>{fmt(cargoDeclareTotal)} USD</b>
+            </div>
 
             <div className="grid" style={{ marginTop: 12 }}>
+
               <div className="field">
-                <label>Phí bảo hiểm (%)</label>
-                <select value={form.cargo.insurancePct || ''} onChange={(e) => setInsurancePct(e.target.value)}>
+                <label>Giá trị bảo hiểm (%)</label>
+
+                <select
+                  value={form.cargo.insurancePct || ''}
+                  onChange={(e) => setInsurancePct(e.target.value)}
+                >
                   <option value="">— Chọn % —</option>
+
                   {Array.from({ length: 100 }, (_, i) => (
-                    <option key={i + 1} value={i + 1}>{i + 1}%</option>
+                    <option key={i + 1} value={i + 1}>
+                      {i + 1}%
+                    </option>
                   ))}
                 </select>
               </div>
+
               <div className="field">
                 <label>Phí bảo hiểm (USD)</label>
-                <CurrencyInput value={fmt(cargoInsurance)} unit="USD" readOnly />
+
+                <CurrencyInput
+                  value={fmt(cargoInsurance)}
+                  unit="USD"
+                  readOnly
+                />
               </div>
             </div>
 
             <label className="declare-msg-chk">
-              <input type="checkbox" checked={!!form.cargo.allowMsg} onChange={(e) => set('cargo', 'allowMsg', e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={!!form.cargo.allowMsg}
+                onChange={(e) => set('cargo', 'allowMsg', e.target.checked)}
+              />
+
               <span>Cho phép tin nhắn cho người nhận</span>
             </label>
+
             {form.cargo.allowMsg && (
               <div className="field full" style={{ marginTop: 8 }}>
                 <label>Nội dung tin nhắn</label>
-                <textarea value={form.cargo.msg} onChange={(e) => set('cargo', 'msg', e.target.value)} placeholder="Nhập nội dung tin nhắn gửi người nhận…" />
+
+                <textarea
+                  value={form.cargo.msg}
+                  onChange={(e) => set('cargo', 'msg', e.target.value)}
+                  placeholder="Nhập nội dung tin nhắn gửi người nhận…"
+                />
               </div>
             )}
           </div>
@@ -639,10 +1266,27 @@ export default function CreateOrder() {
       )}
 
       <div className="btn-row">
-        <button className="btn btn-ghost" onClick={() => navigate(-1)} disabled={busy}>{t('order.cancel')}</button>
-        <button className="btn btn-primary" onClick={save} disabled={busy}>
-          {busy ? t('order.saving') : editing ? t('order.update') : t('order.save')}
+
+        <button
+          className="btn btn-ghost"
+          onClick={() => navigate(-1)}
+          disabled={busy}
+        >
+          {t('order.cancel')}
         </button>
+
+        <button
+          className="btn btn-primary"
+          onClick={save}
+          disabled={busy}
+        >
+          {busy
+            ? t('order.saving')
+            : editing
+              ? t('order.update')
+              : t('order.save')}
+        </button>
+
       </div>
     </div>
   )
