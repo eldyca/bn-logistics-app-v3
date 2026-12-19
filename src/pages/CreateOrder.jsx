@@ -8,8 +8,6 @@ import AddressFields from '../components/AddressFields'
 import PayoutAddress from '../components/PayoutAddress'
 import CurrencyInput from '../components/CurrencyInput'
 import { VN_BANKS } from '../lib/banks'
-// Import user để lấy ID
-
 
 // Nhóm hàng cho bảng Kê khai (tạm — chờ danh sách chính thức từ khách)
 const NHOM_HANG = ['Thực phẩm khô', 'Quần áo', 'Mỹ phẩm', 'Điện tử', 'Thuốc / Vitamin', 'Đồ gia dụng', 'Khác']
@@ -23,7 +21,7 @@ const EMPTY = {
   bank: { name: '', account: '', holder: '', branch: '' },
   tx: { send: '0.00', rate: '1.00', cur: 'VND', taxPct: '1', feePct: '3', pay: 'Tiền mặt', memo: '' },
   orderType: 'money', // 'money' = gửi tiền | 'cargo' = gửi hàng
-  cargo: { service: '', pieces: '', desc: '', goodsType: '', weight: '', reason: '', freightPerLb: '0.00', goodsValue: '0.00', box: '', surcharge: '0.00', insurance: '0.00', pay: '', items: [], allowMsg: false, msg: '' },
+  cargo: { service: '', pieces: '', desc: '', goodsType: '', weight: '', reason: '', freightPerLb: '0.00', goodsValue: '0.00', box: '', surcharge: '0.00', insurance: '0.00', insurancePct: '', pay: '', items: [], allowMsg: false, msg: '' },
   employee: '',
   status: 'pending',
 }
@@ -176,10 +174,33 @@ export default function CreateOrder() {
   const updateCargoItem = (i, k, v) => setCargoItems(cargoItems.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)))
   const removeCargoItem = (i) => setCargoItems(cargoItems.filter((_, idx) => idx !== i))
   const cargoDeclareTotal = cargoItems.reduce((s, it) => s + num(it.qty) * num(it.price), 0)
+
+  // Bảo hiểm theo % giá trị kê khai. Nếu chưa chọn %, giữ cách nhập thủ công cũ.
+  const insurancePct = Number(form.cargo.insurancePct || 0)
+  const useInsurancePct = Number.isInteger(insurancePct) && insurancePct >= 1 && insurancePct <= 100
+  const cargoInsurance = useInsurancePct
+    ? Math.round((cargoDeclareTotal * insurancePct / 100 + Number.EPSILON) * 100) / 100
+    : num(form.cargo.insurance)
+
   // Cargo: tính tiền cước, tổng phí, tổng cước
   const cargoFreight = num(form.cargo.weight) * num(form.cargo.freightPerLb)
-  const cargoTotalFee = cargoFreight + num(form.cargo.surcharge) + num(form.cargo.insurance)
-  const cargoTotalCost = cargoFreight + num(form.cargo.surcharge) + num(form.cargo.insurance) + cargoDeclareTotal + num(form.cargo.goodsValue)
+  const cargoTotalFee = cargoFreight + num(form.cargo.surcharge) + cargoInsurance
+  const cargoTotalCost = cargoTotalFee + cargoDeclareTotal + num(form.cargo.goodsValue)
+
+  const setInsuranceManual = (v) => setForm((f) => ({
+    ...f, cargo: { ...f.cargo, insurance: v, insurancePct: '' },
+  }))
+
+  const setInsurancePct = (v) => setForm((f) => ({
+    ...f,
+    cargo: {
+      ...f.cargo,
+      insurancePct: v,
+      // Khi bỏ chọn %, giữ số tiền đang hiển thị để không đổi phí bất ngờ.
+      insurance: v === '' ? cargoInsurance.toFixed(2) : f.cargo.insurance,
+    },
+  }))
+
   const setSenderField = (k, v) => set('sender', k, v)
   const setBenField = (k, v) => set('ben', k, v)
 
@@ -216,7 +237,10 @@ export default function CreateOrder() {
       sender: { ...form.sender },
       ben: { ...form.ben },
       bank: (isMoney && isBank) ? { ...form.bank } : { name: '', account: '', holder: '', branch: '' },
-      cargo: isMoney ? null : { ...form.cargo },
+      cargo: isMoney ? null : {
+        ...form.cargo,
+        insurance: useInsurancePct ? cargoInsurance.toFixed(2) : form.cargo.insurance,
+      },
       tx: {
         send: num(form.tx.send), rate: isVnd ? num(form.tx.rate) : 1, receive: computed.receive,
         cur: form.tx.cur,
@@ -458,7 +482,7 @@ export default function CreateOrder() {
       </div>
       )}
 
-      {/* CARGO (gửi hàng) — sẽ chi tiết hoá sau */}
+      {/* CARGO (gửi hàng) */}
       {!isMoney && (
         <div className="panel panel--cargo">
           <div className="phead">Thông tin hàng hoá / Cargo</div>
@@ -522,7 +546,8 @@ export default function CreateOrder() {
             </div>
             <div className="grid">
               <div className="field"><label>Phí bảo hiểm</label>
-                <CurrencyInput value={form.cargo.insurance} onChange={(v) => set('cargo', 'insurance', v)} unit="USD" /></div>
+                <CurrencyInput value={useInsurancePct ? cargoInsurance.toFixed(2) : form.cargo.insurance}
+                  onChange={setInsuranceManual} unit="USD" /></div>
               <div className="field"><label>Hình thức thanh toán</label>
                 <select value={form.cargo.pay} onChange={(e) => set('cargo', 'pay', e.target.value)}>
                   <option value="">— Chọn —</option>
@@ -581,7 +606,23 @@ export default function CreateOrder() {
                 </tbody>
               </table>
             </div>
-            <div className="declare-total">Tổng cước <b>{fmt(cargoTotalCost)} USD</b></div>
+            <div className="declare-total">Giá trị hàng hoá <b>{fmt(cargoDeclareTotal)} USD</b></div>
+
+            <div className="grid" style={{ marginTop: 12 }}>
+              <div className="field">
+                <label>Phí bảo hiểm (%)</label>
+                <select value={form.cargo.insurancePct || ''} onChange={(e) => setInsurancePct(e.target.value)}>
+                  <option value="">— Chọn % —</option>
+                  {Array.from({ length: 100 }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>{i + 1}%</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Phí bảo hiểm (USD)</label>
+                <CurrencyInput value={fmt(cargoInsurance)} unit="USD" readOnly />
+              </div>
+            </div>
 
             <label className="declare-msg-chk">
               <input type="checkbox" checked={!!form.cargo.allowMsg} onChange={(e) => set('cargo', 'allowMsg', e.target.checked)} />
