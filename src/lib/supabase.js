@@ -578,3 +578,5 @@ export async function updateCompany(fields) {
     .update(fields)
     .eq('id', cid)
 
+  if (error) throw error
+}
