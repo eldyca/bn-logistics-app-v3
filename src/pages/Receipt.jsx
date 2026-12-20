@@ -7,12 +7,14 @@ import { fetchOrder } from '../lib/data'
 import { fmt, fdate, num } from '../lib/format'
 import { downloadReceiptPdf } from '../lib/receiptPdf'
 
-// ====== CSS FIX TỰ ĐỘNG XUỐNG DÒNG ======
+// ====== CSS RECEIPT: XUỐNG DÒNG + VIỀN LIỀN MẠCH ======
 const RECEIPT_WRAP_CSS = `
   #receipt-sheet .rcpt-grid {
     width: 100% !important;
     table-layout: fixed !important;
-    border-collapse: collapse;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: 1px solid #000 !important;
   }
 
   #receipt-sheet .rcpt-grid th,
@@ -26,11 +28,16 @@ const RECEIPT_WRAP_CSS = `
     word-break: normal !important;
     height: auto !important;
     max-height: none !important;
+    border: 1px solid #000 !important;
   }
 
   #receipt-sheet .rcpt-grid tr {
     height: auto !important;
     max-height: none !important;
+  }
+
+  #receipt-sheet .rcpt-grid tbody tr:last-child td {
+    border-bottom: 1px solid #000 !important;
   }
 
   #receipt-sheet .rcpt-line {
@@ -150,10 +157,11 @@ function Line({ k, v }) {
   )
 }
 
-// ====== HEADER ======
+// ====== HEADER RECEIPT ======
 function Header({ order, title }) {
   return (
     <div className="rcpt-head">
+
       <div className="rcpt-bigttl">
         {title || 'CUSTOMER RECEIPT'}
       </div>
@@ -176,14 +184,16 @@ function Header({ order, title }) {
           </tr>
         </tbody>
       </table>
+
     </div>
   )
 }
 
-// ====== BẢNG NGƯỜI GỬI / NGƯỜI NHẬN ======
+// ====== BẢNG SENDER / RECIPIENT ======
 function Parties({ order, isBank, senderAddr, recvAddr }) {
   return (
     <table className="rcpt-grid">
+
       <colgroup>
         <col style={{ width: '50%' }} />
         <col style={{ width: '50%' }} />
@@ -332,7 +342,7 @@ const CARGO_POLICY = [
   },
 ]
 
-// ====== BARCODE ======
+// ====== MÃ VẠCH ======
 function Barcode({ value }) {
   const ref = useRef(null)
 
@@ -390,7 +400,9 @@ function CargoReceipt({ order, recvAddr }) {
     <div className="crc">
 
       <div className="crc-head">
+
         <div className="crc-co">
+
           <div className="crc-co-name">
             BN LOGISTICS &amp; CARGO INC
           </div>
@@ -400,17 +412,25 @@ function CargoReceipt({ order, recvAddr }) {
             <br />
             Tel: (626) 885-8259
           </div>
+
         </div>
 
         <div className="crc-head-right">
+
           <Barcode value={order.code} />
-          <div className="crc-code">{order.code}</div>
+
+          <div className="crc-code">
+            {order.code}
+          </div>
+
           <div className="crc-date">
             {fdate(order.createdAt)}
           </div>
+
           <div className="crc-emp">
             Nhân viên nhận đơn: {order.employee || '—'}
           </div>
+
         </div>
       </div>
 
@@ -465,6 +485,7 @@ function CargoReceipt({ order, recvAddr }) {
 
         {items.length > 0 && (
           <table className="rcpt-decl rcpt-mt">
+
             <thead>
               <tr>
                 <th>Sản phẩm</th>
@@ -477,17 +498,25 @@ function CargoReceipt({ order, recvAddr }) {
             <tbody>
               {items.map((it, i) => (
                 <tr key={i}>
+
                   <td>{it.product || '—'}</td>
-                  <td className="c">{it.qty}</td>
+
+                  <td className="c">
+                    {it.qty}
+                  </td>
+
                   <td className="r">
                     {usd(num(it.price))}
                   </td>
+
                   <td className="r">
                     {usd(num(it.qty) * num(it.price))}
                   </td>
+
                 </tr>
               ))}
             </tbody>
+
           </table>
         )}
 
@@ -504,6 +533,7 @@ function CargoReceipt({ order, recvAddr }) {
                 <div className="rcpt-sigline" />
                 Chữ ký khách hàng
               </td>
+
               <td>
                 <div className="rcpt-sigline" />
                 Chữ ký nhân viên
@@ -522,10 +552,13 @@ function CargoReceipt({ order, recvAddr }) {
         Cảm ơn quý khách đã sử dụng dịch vụ của BN Logistics &amp; Cargo INC. Mọi ý kiến đóng góp xin liên hệ (626) 885-8259 hoặc kiểm tra tình trạng thùng hàng qua web bnlogistics.us.
       </div>
 
-      <div className="crc-policy-ttl">POLICY</div>
+      <div className="crc-policy-ttl">
+        POLICY
+      </div>
 
       {CARGO_POLICY.map((p, i) => (
         <div className="crc-policy" key={i}>
+
           <b>{p.n}{p.n.endsWith('.') ? '' : ':'}</b>{' '}
           {p.t}
 
@@ -534,6 +567,7 @@ function CargoReceipt({ order, recvAddr }) {
               • {bl}
             </div>
           ))}
+
         </div>
       ))}
 
@@ -662,7 +696,11 @@ export default function Receipt() {
         {actions}
 
         <div className="rcpt-scroll">
-          <div className="rcpt-page" id="receipt-sheet">
+
+          <div
+            className="rcpt-page"
+            id="receipt-sheet"
+          >
 
             <CargoReceipt
               order={order}
@@ -684,7 +722,11 @@ export default function Receipt() {
       {actions}
 
       <div className="rcpt-scroll">
-        <div className="rcpt-page" id="receipt-sheet">
+
+        <div
+          className="rcpt-page"
+          id="receipt-sheet"
+        >
 
           {/* ===== BẢN CHÍNH ===== */}
 
@@ -700,6 +742,7 @@ export default function Receipt() {
           {/* ===== ĐIỀU KHOẢN ===== */}
 
           <div className="rcpt-legal">
+
             {LEGAL.map((s, i) => (
               <div className="rcpt-legal-sec" key={i}>
 
@@ -710,7 +753,9 @@ export default function Receipt() {
                 {s.paras.map((p, j) => (
                   <div
                     className={
-                      p.en ? 'rcpt-legal-en' : 'rcpt-legal-vi'
+                      p.en
+                        ? 'rcpt-legal-en'
+                        : 'rcpt-legal-vi'
                     }
                     key={j}
                   >
@@ -720,6 +765,7 @@ export default function Receipt() {
 
               </div>
             ))}
+
           </div>
 
           {/* ===== BẢN SAO ===== */}
