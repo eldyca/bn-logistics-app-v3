@@ -1,4 +1,3 @@
-
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -7,10 +6,17 @@ import { fetchOrder } from '../lib/data'
 import { fmt, fdate, num } from '../lib/format'
 import { downloadReceiptPdf } from '../lib/receiptPdf'
 
-// ====== CSS RECEIPT ======
+// ===== CSS RECEIPT =====
+
 const RECEIPT_WRAP_CSS = `
-  #receipt-sheet .rcpt-grid {
+
+  #receipt-sheet .rcpt-grid,
+  #receipt-sheet .crc-detail-table,
+  #receipt-sheet .crc-fee-table,
+  #receipt-sheet .rcpt-decl,
+  #receipt-sheet .crc-grand-table {
     width: 100% !important;
+    max-width: 100% !important;
     table-layout: fixed !important;
     border-collapse: collapse !important;
     border-spacing: 0 !important;
@@ -18,26 +24,45 @@ const RECEIPT_WRAP_CSS = `
   }
 
   #receipt-sheet .rcpt-grid th,
-  #receipt-sheet .rcpt-grid td {
-    width: 50% !important;
-    min-width: 0 !important;
+  #receipt-sheet .rcpt-grid td,
+  #receipt-sheet .crc-detail-table th,
+  #receipt-sheet .crc-detail-table td,
+  #receipt-sheet .crc-fee-table th,
+  #receipt-sheet .crc-fee-table td,
+  #receipt-sheet .rcpt-decl th,
+  #receipt-sheet .rcpt-decl td,
+  #receipt-sheet .crc-grand-table td {
+    border: 1px solid #000 !important;
     box-sizing: border-box !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 5px 6px !important;
     vertical-align: top !important;
     white-space: normal !important;
     overflow-wrap: anywhere !important;
     word-break: normal !important;
-    height: auto !important;
-    max-height: none !important;
-    border: 1px solid #000 !important;
+    line-height: 1.3 !important;
   }
 
-  #receipt-sheet .rcpt-grid tr {
+  #receipt-sheet .rcpt-grid th,
+  #receipt-sheet .rcpt-grid td {
+    width: 50% !important;
+  }
+
+  #receipt-sheet .rcpt-grid tr,
+  #receipt-sheet .rcpt-decl tr {
     height: auto !important;
     max-height: none !important;
   }
 
-  #receipt-sheet .rcpt-grid tbody tr:last-child td {
-    border-bottom: 1px solid #000 !important;
+  #receipt-sheet .rcpt-grid th,
+  #receipt-sheet .crc-detail-table th,
+  #receipt-sheet .crc-fee-table th,
+  #receipt-sheet .rcpt-decl th {
+    text-align: center !important;
+    background: transparent !important;
+    color: #000 !important;
   }
 
   #receipt-sheet .rcpt-line {
@@ -70,17 +95,129 @@ const RECEIPT_WRAP_CSS = `
     height: auto !important;
   }
 
+  #receipt-sheet .crc-head {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 12px !important;
+    align-items: start !important;
+  }
+
+  #receipt-sheet .crc-co,
+  #receipt-sheet .crc-head-right {
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #receipt-sheet .crc-co-name,
+  #receipt-sheet .crc-code,
+  #receipt-sheet .crc-emp {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #receipt-sheet .crc-barcode {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    margin-left: auto !important;
+  }
+
+  #receipt-sheet .crc-rows {
+    border: 1px solid #000 !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    height: auto !important;
+  }
+
+  #receipt-sheet .crc-detail-table,
+  #receipt-sheet .crc-fee-table,
+  #receipt-sheet .rcpt-decl {
+    margin: 8px 0 !important;
+  }
+
+  #receipt-sheet .crc-detail-table td,
+  #receipt-sheet .crc-fee-table td,
+  #receipt-sheet .rcpt-decl td {
+    width: auto !important;
+  }
+
+  #receipt-sheet .crc-fee-table td:last-child,
+  #receipt-sheet .rcpt-decl .r,
+  #receipt-sheet .crc-grand-table td:last-child {
+    text-align: right !important;
+  }
+
+  #receipt-sheet .rcpt-decl .c {
+    text-align: center !important;
+  }
+
+  #receipt-sheet .crc-fee-grand td {
+    font-weight: bold !important;
+    border-top: 2px solid #000 !important;
+  }
+
+  #receipt-sheet .crc-grand-table {
+    margin: 10px 0 !important;
+    border: 2px solid #000 !important;
+  }
+
+  #receipt-sheet .crc-grand-table td {
+    font-weight: bold !important;
+    font-size: 1.2em !important;
+    padding: 8px !important;
+    vertical-align: middle !important;
+    border: 1px solid #000 !important;
+  }
+
+  #receipt-sheet .crc-signs,
+  #receipt-sheet .rcpt-signs {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+
+  #receipt-sheet .rcpt-signs td {
+    width: 50% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #receipt-sheet .rcpt-sigline {
+    border-top: 1px solid #000 !important;
+    border-bottom: 0 !important;
+  }
+
+  #receipt-sheet .rcpt-copydiv {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    border: 0 !important;
+    white-space: normal !important;
+  }
+
+  #receipt-sheet .rcpt-copydiv::before,
+  #receipt-sheet .rcpt-copydiv::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid #000 !important;
+  }
+
   #receipt-sheet .crc-row > span,
   #receipt-sheet .crc-full,
   #receipt-sheet .crc-total,
   #receipt-sheet .crc-msg {
-    min-width: 0;
+    min-width: 0 !important;
     white-space: normal !important;
     overflow-wrap: anywhere !important;
   }
+
 `
 
-// ====== TRẠNG THÁI SONG NGỮ ======
+// ===== TRẠNG THÁI =====
+
 const STATUS_BI = {
   pending: 'Chờ xử lý / Pending',
   processing: 'Đang xử lý / Processing',
@@ -88,7 +225,8 @@ const STATUS_BI = {
   cancelled: 'Đã huỷ / Cancelled',
 }
 
-// ====== ĐIỀU KHOẢN PHÁP LÝ ======
+// ===== ĐIỀU KHOẢN GỬI TIỀN =====
+
 const LEGAL = [
   {
     en: 'RIGHT TO A REFUND',
@@ -156,7 +294,8 @@ const LEGAL = [
   },
 ]
 
-// ====== DÒNG DỮ LIỆU ======
+// ===== DÒNG THÔNG TIN =====
+
 function Line({ k, v }) {
   return (
     <div className="rcpt-line">
@@ -166,7 +305,8 @@ function Line({ k, v }) {
   )
 }
 
-// ====== HEADER ======
+// ===== HEADER GỬI TIỀN =====
+
 function Header({ order, title }) {
   return (
     <div className="rcpt-head">
@@ -181,12 +321,15 @@ function Header({ order, title }) {
             <td>
               <b>Order No:</b> {order.code}
             </td>
+
             <td>
               <b>Date / Ngày:</b> {fdate(order.createdAt)}
             </td>
+
             <td>
               <b>Status:</b> {STATUS_BI[order.status] || order.status}
             </td>
+
             <td>
               <b>Employee / Nhân viên:</b> {order.employee || '—'}
             </td>
@@ -198,7 +341,8 @@ function Header({ order, title }) {
   )
 }
 
-// ====== BIÊN NHẬN GỬI TIỀN ======
+// ===== NGƯỜI GỬI / NGƯỜI NHẬN =====
+
 function Parties({ order, isBank, senderAddr, recvAddr }) {
   return (
     <table className="rcpt-grid">
@@ -217,115 +361,85 @@ function Parties({ order, isBank, senderAddr, recvAddr }) {
 
       <tbody>
         <tr>
+
           <td>
-            <Line
-              k="Full Name (Họ tên)"
-              v={`${order.sender.first} ${order.sender.last}`.trim()}
-            />
 
-            <Line
-              k="Address (Địa chỉ)"
-              v={senderAddr}
-            />
+            <Line k="Full Name (Họ tên)"
+              v={`${order.sender.first} ${order.sender.last}`.trim()} />
 
-            <Line
-              k="Phone (Điện thoại)"
-              v={order.sender.phone}
-            />
+            <Line k="Address (Địa chỉ)"
+              v={senderAddr} />
 
-            <Line
-              k="Amount to be transmitted (Số tiền gửi)"
-              v={`${fmt(order.tx.send)} USD`}
-            />
+            <Line k="Phone (Điện thoại)"
+              v={order.sender.phone} />
 
-            <Line
-              k="Transmission fee (Phí giao dịch)"
-              v={`${fmt(order.tx.fee)} USD`}
-            />
+            <Line k="Amount to be transmitted (Số tiền gửi)"
+              v={`${fmt(order.tx.send)} USD`} />
 
-            <Line
-              k="Transfer tax (Thuế)"
-              v={`${fmt(order.tx.tax)} USD`}
-            />
+            <Line k="Transmission fee (Phí giao dịch)"
+              v={`${fmt(order.tx.fee)} USD`} />
 
-            <Line
-              k="Total (Tổng cộng)"
-              v={`${fmt(order.tx.total)} USD`}
-            />
+            <Line k="Transfer tax (Thuế)"
+              v={`${fmt(order.tx.tax)} USD`} />
 
-            <Line
-              k="Receive amount (Số tiền nhận)"
-              v={`${fmt(order.tx.receive)} ${order.tx.cur}`}
-            />
+            <Line k="Total (Tổng cộng)"
+              v={`${fmt(order.tx.total)} USD`} />
 
-            <Line
-              k="Currency to be delivered (Giao tiền)"
-              v={order.tx.cur}
-            />
+            <Line k="Receive amount (Số tiền nhận)"
+              v={`${fmt(order.tx.receive)} ${order.tx.cur}`} />
+
+            <Line k="Currency to be delivered (Giao tiền)"
+              v={order.tx.cur} />
+
           </td>
 
           <td>
-            <Line
-              k="Full Name (Họ tên)"
-              v={`${order.ben.first} ${order.ben.last}`.trim()}
-            />
 
-            <Line
-              k="Phone (Điện thoại)"
-              v={order.ben.phone}
-            />
+            <Line k="Full Name (Họ tên)"
+              v={`${order.ben.first} ${order.ben.last}`.trim()} />
+
+            <Line k="Phone (Điện thoại)"
+              v={order.ben.phone} />
 
             {isBank ? (
               <>
-                <Line
-                  k="Bank (Ngân hàng)"
-                  v={order.bank.name}
-                />
+                <Line k="Bank (Ngân hàng)"
+                  v={order.bank.name} />
 
-                <Line
-                  k="Account No. (Số tài khoản)"
-                  v={order.bank.account}
-                />
+                <Line k="Account No. (Số tài khoản)"
+                  v={order.bank.account} />
 
-                <Line
-                  k="Account holder (Chủ tài khoản)"
-                  v={order.bank.holder}
-                />
+                <Line k="Account holder (Chủ tài khoản)"
+                  v={order.bank.holder} />
               </>
             ) : (
-              <Line
-                k="Payout address (Địa chỉ nhận tiền)"
-                v={recvAddr}
-              />
+              <Line k="Payout address (Địa chỉ nhận tiền)"
+                v={recvAddr} />
             )}
 
-            <Line
-              k="Method of Payment (Thanh toán)"
-              v={order.tx.pay}
-            />
+            <Line k="Method of Payment (Thanh toán)"
+              v={order.tx.pay} />
 
-            <Line
-              k="Delivery method (Hình thức nhận)"
-              v={order.ben.delivery}
-            />
+            <Line k="Delivery method (Hình thức nhận)"
+              v={order.ben.delivery} />
 
-            <Line
-              k="Message (Lời nhắn)"
-              v={order.sender.msg}
-            />
+            <Line k="Message (Lời nhắn)"
+              v={order.sender.msg} />
 
-            <Line
-              k="Notes (Ghi chú)"
-              v={order.tx.memo}
-            />
+            <Line k="Notes (Ghi chú)"
+              v={order.tx.memo} />
+
           </td>
+
         </tr>
       </tbody>
+
     </table>
   )
 }
 
-// ====== ĐIỀU KHOẢN VẬN CHUYỂN ======
+// ===== POLICY GỬI HÀNG =====
+
 const CARGO_POLICY = [
   {
     n: '1. CLIENT RESPONSIBILITY',
@@ -344,14 +458,15 @@ const CARGO_POLICY = [
   },
   {
     n: '3.',
-    t: 'BN Logistics & CARGO INC will only reimburse with the maximum $150.00 (included shipping fee) for lost or stolen packages. Only insured packages will be covered 100% of claimed receipts and shipping fees if the packages are lost or stolen only.',
+    t: 'BN Logistics & Cargo INC will only reimburse with the maximum $150.00 (included shipping fee) for lost or stolen packages. Only insured packages will be covered 100% of claimed receipts and shipping fees if the packages are lost or stolen only.',
     b: [
       'BN Logistics & Cargo INC is NOT reliable for any damages to items and insured packages that occur during transit.',
     ],
   },
 ]
 
-// ====== MÃ VẠCH ======
+// ===== MÃ VẠCH =====
+
 function Barcode({ value }) {
   const ref = useRef(null)
 
@@ -374,7 +489,8 @@ function Barcode({ value }) {
   return <svg ref={ref} className="crc-barcode" />
 }
 
-// ====== KIỂM TRA DỮ LIỆU SỐ ======
+// ===== KIỂM TRA DỮ LIỆU SỐ =====
+
 function savedNumber(value) {
   if (
     value == null ||
@@ -400,7 +516,8 @@ function savedNumber(value) {
   return Number.isFinite(n) ? n : null
 }
 
-// ====== TÍNH PHÍ GỬI HÀNG ======
+// ===== TÍNH CHI PHÍ VẬN CHUYỂN =====
+
 function cargoAmounts(c, items) {
 
   const weight = savedNumber(c.weight)
@@ -409,7 +526,8 @@ function cargoAmounts(c, items) {
 
   const legacyFreight = savedNumber(c.freight)
 
-  // Tiền cước = trọng lượng x giá cước/lb.
+  // TIỀN CƯỚC = TRỌNG LƯỢNG × GIÁ CƯỚC/LBS
+
   const freight =
     weight !== null && perLb !== null
       ? weight * perLb
@@ -422,38 +540,51 @@ function cargoAmounts(c, items) {
         ? freight / weight
         : null
 
-  // Giá trị hàng kê khai không phải tiền cước.
-  const declared = items.reduce(
-    (sum, it) =>
-      sum + num(it.qty) * num(it.price),
-    0
-  )
+  // GIÁ TRỊ HÀNG KÊ KHAI TÍNH RIÊNG
+
+  const declared =
+    Array.isArray(c.items) &&
+    items.every(
+      it =>
+        savedNumber(it.qty) !== null &&
+        savedNumber(it.price) !== null
+    )
+      ? items.reduce(
+          (sum, it) =>
+            sum + num(it.qty) * num(it.price),
+          0
+        )
+      : null
 
   const surcharge = savedNumber(c.surcharge)
 
   const pct = savedNumber(c.insurancePct)
 
-  // Ưu tiên phí bảo hiểm thực tế đã lưu.
   const insurance =
-    savedNumber(c.insurance) ??
-    (
+    savedNumber(c.insurance) ?? (
       Number.isInteger(pct) &&
       pct >= 1 &&
       pct <= 100 &&
-      Array.isArray(c.items)
+      declared !== null
         ? Math.round(
             (declared * pct / 100 + Number.EPSILON) * 100
           ) / 100
         : null
     )
 
-  // Tổng phí thực tế.
+  // TỔNG PHÍ = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
+
   const total =
     freight !== null &&
     surcharge !== null &&
     insurance !== null
       ? freight + surcharge + insurance
       : null
+
+  // TỔNG CƯỚC CHỈ TÍNH PHÍ VẬN CHUYỂN
+  // KHÔNG CỘNG GIÁ TRỊ HÀNG KÊ KHAI
+
+  const grandTotal = total
 
   return {
     weight,
@@ -462,12 +593,15 @@ function cargoAmounts(c, items) {
     declared,
     surcharge,
     insurance,
+    pct,
     total,
+    grandTotal,
   }
 }
 
-// ====== BIÊN NHẬN GỬI HÀNG ======
-function CargoReceipt({ order, recvAddr }) {
+// ===== BIÊN NHẬN GỬI HÀNG =====
+
+function CargoReceipt({ order, senderAddr, recvAddr }) {
 
   const c = order.cargo || {}
 
@@ -481,13 +615,15 @@ function CargoReceipt({ order, recvAddr }) {
     declared,
     surcharge,
     insurance,
+    pct,
     total,
+    grandTotal,
   } = cargoAmounts(c, items)
 
   const descText =
     items.length > 0
       ? items
-          .map((it) => `${it.qty} ${it.product || '—'}`)
+          .map(it => `${it.qty} ${it.product || '—'}`)
           .join(', ')
       : c.desc || ''
 
@@ -498,14 +634,35 @@ function CargoReceipt({ order, recvAddr }) {
     `${order.ben.first} ${order.ben.last}`.trim()
 
   const usd = (v) =>
-    v === null
+    v == null
       ? 'Chưa có dữ liệu'
-      : `$${fmt(v)}`
+      : '$' + fmt(v)
+
+  const show = (v) =>
+    v == null || String(v).trim() === ''
+      ? '—'
+      : v
+
+  const rateText =
+    rate == null
+      ? 'Chưa có dữ liệu'
+      : `${usd(rate)}/lb`
+
+  const freightLabel =
+    weight != null && rate != null
+      ? `Tiền cước (${weight} lbs × ${usd(rate)}/lb)`
+      : 'Tiền cước vận chuyển'
+
+  const insuranceLabel =
+    pct != null && pct > 0
+      ? `Phí bảo hiểm (${pct}%)`
+      : 'Phí bảo hiểm'
 
   return (
+
     <div className="crc">
 
-      {/* ====== HEADER ====== */}
+      {/* ===== HEADER ===== */}
 
       <div className="crc-head">
 
@@ -540,193 +697,328 @@ function CargoReceipt({ order, recvAddr }) {
           </div>
 
         </div>
+
       </div>
 
       <div className="crc-rows">
 
-        {/* ====== THÔNG TIN KHÁCH HÀNG ====== */}
+        {/* ===== THÔNG TIN GỬI HÀNG ===== */}
 
-        <div className="crc-row">
-          <span>
-            <b>Người gửi:</b> {shipper}
-          </span>
+        <table className="crc-detail-table">
 
-          <span>
-            <b>Số ĐT:</b> {order.sender.phone}
-          </span>
-        </div>
+          <colgroup>
+            <col style={{ width: '50%' }} />
+            <col style={{ width: '50%' }} />
+          </colgroup>
 
-        <div className="crc-row">
-          <span>
-            <b>Người nhận:</b> {consignee}
-          </span>
+          <thead>
+            <tr>
+              <th colSpan={2}>
+                THÔNG TIN GỬI HÀNG
+              </th>
+            </tr>
+          </thead>
 
-          <span>
-            <b>Số ĐT:</b> {order.ben.phone}
-          </span>
-        </div>
+          <tbody>
 
-        <div className="crc-full">
-          <b>Địa chỉ:</b> {recvAddr}
-        </div>
+            <tr>
+              <td>
+                <b>Người gửi:</b> {show(shipper)}
+              </td>
 
-        <div className="crc-full">
-          <b>Chi tiết hàng:</b> {descText}
-        </div>
+              <td>
+                <b>Số ĐT:</b> {show(order.sender.phone)}
+              </td>
+            </tr>
 
-        <div className="crc-full">
-          <b>Mô tả hàng:</b> {c.desc || '—'}
-        </div>
+            <tr>
+              <td colSpan={2}>
+                <b>Địa chỉ người gửi:</b> {show(senderAddr)}
+              </td>
+            </tr>
 
-        <div className="crc-hr" />
+            <tr>
+              <td>
+                <b>Người nhận:</b> {show(consignee)}
+              </td>
 
-        {/* ====== THÔNG TIN VẬN CHUYỂN ====== */}
+              <td>
+                <b>Số ĐT:</b> {show(order.ben.phone)}
+              </td>
+            </tr>
 
-        <div className="crc-row">
+            <tr>
+              <td colSpan={2}>
+                <b>Địa chỉ nhận hàng:</b> {show(recvAddr)}
+              </td>
+            </tr>
 
-          <span>
-            <b>Loại dịch vụ:</b> {c.service || '—'}
-          </span>
+            <tr>
+              <td colSpan={2}>
+                <b>Chi tiết hàng:</b> {show(descText)}
+              </td>
+            </tr>
 
-          <span>
-            <b>Hình thức thanh toán:</b> {c.pay || '—'}
-          </span>
+            <tr>
+              <td colSpan={2}>
+                <b>Mô tả hàng:</b> {show(c.desc)}
+              </td>
+            </tr>
 
-        </div>
+            <tr>
+              <td>
+                <b>Loại dịch vụ:</b> {show(c.service)}
+              </td>
 
-        <div className="crc-row">
+              <td>
+                <b>Loại hàng:</b> {show(c.goodsType)}
+              </td>
+            </tr>
 
-          <span>
-            <b>Số kiện:</b> {
-              c.pieces === '' || c.pieces == null
-                ? '—'
-                : c.pieces
-            }
-          </span>
+            <tr>
+              <td>
+                <b>Số kiện:</b> {show(c.pieces)}
+              </td>
 
-          <span>
-            <b>Trọng lượng (lbs):</b> {weight ?? '—'}
-          </span>
+              <td>
+                <b>Box:</b> {show(c.box)}
+              </td>
+            </tr>
 
-        </div>
+            <tr>
+              <td colSpan={2}>
+                <b>Lý do gửi hàng:</b> {show(c.reason)}
+              </td>
+            </tr>
 
-        {/* ====== GIÁ CƯỚC ====== */}
+            <tr>
+              <td>
+                <b>Hình thức thanh toán:</b> {show(c.pay)}
+              </td>
 
-        <div className="crc-row">
+              <td>
+                <b>Trạng thái:</b>{' '}
+                {show(STATUS_BI[order.status] || order.status)}
+              </td>
+            </tr>
 
-          <span>
-            <b>Giá cước/lb:</b> {usd(rate)}
-          </span>
+          </tbody>
 
-          <span>
-            <b>Tiền cước:</b> {usd(freight)}
-          </span>
+        </table>
 
-        </div>
+        {/* ===== CHI TIẾT PHÍ VẬN CHUYỂN ===== */}
 
-        {/* ====== PHỤ PHÍ VÀ BẢO HIỂM ====== */}
+        <table className="crc-fee-table">
 
-        <div className="crc-row">
+          <colgroup>
+            <col style={{ width: '64%' }} />
+            <col style={{ width: '36%' }} />
+          </colgroup>
 
-          <span>
-            <b>Phụ phí:</b> {usd(surcharge)}
-          </span>
+          <thead>
+            <tr>
+              <th colSpan={2}>
+                CHI TIẾT PHÍ VẬN CHUYỂN (USD)
+              </th>
+            </tr>
+          </thead>
 
-          <span>
-            <b>Bảo hiểm:</b> {usd(insurance)}
-          </span>
+          <tbody>
 
-        </div>
+            <tr>
+              <td><b>Trọng lượng (lbs)</b></td>
+              <td>{show(weight)}</td>
+            </tr>
 
-        {/* ====== TỔNG PHÍ ====== */}
+            <tr>
+              <td><b>Giá cước/lbs</b></td>
+              <td>{rateText}</td>
+            </tr>
 
-        <div
-          className="crc-total"
-          style={{
-            borderTop: '1px solid #000',
-            paddingTop: '8px',
-            marginTop: '8px',
-          }}
-        >
-          <b>TỔNG PHÍ: {usd(total)}</b>
-        </div>
+            <tr>
+              <td><b>{freightLabel}</b></td>
+              <td>{usd(freight)}</td>
+            </tr>
 
-        {/* ====== BẢNG KÊ KHAI HÀNG HÓA ====== */}
+            <tr>
+              <td><b>Phụ phí</b></td>
+              <td>{usd(surcharge)}</td>
+            </tr>
 
-        {items.length > 0 && (
-          <>
+            <tr>
+              <td><b>Tỷ lệ bảo hiểm</b></td>
+              <td>{pct > 0 ? `${pct}%` : '—'}</td>
+            </tr>
 
-            <table
-              className="rcpt-decl rcpt-mt"
-              style={{
-                width: '100%',
-                tableLayout: 'fixed',
-                borderCollapse: 'collapse',
-              }}
-            >
-              <thead>
-                <tr>
-                  <th>Sản phẩm</th>
-                  <th className="c">SL</th>
-                  <th className="r">Đơn giá</th>
-                  <th className="r">Thành tiền</th>
+            <tr>
+              <td><b>{insuranceLabel}</b></td>
+              <td>{usd(insurance)}</td>
+            </tr>
+
+            <tr className="crc-fee-grand">
+
+              <td>
+                TỔNG PHÍ VẬN CHUYỂN
+              </td>
+
+              <td>
+                {usd(total)}
+              </td>
+
+            </tr>
+
+          </tbody>
+
+        </table>
+
+        {/* ===== KÊ KHAI HÀNG HÓA ===== */}
+
+        <table className="rcpt-decl rcpt-mt">
+
+          <colgroup>
+            <col style={{ width: '37%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '23%' }} />
+            <col style={{ width: '27%' }} />
+          </colgroup>
+
+          <thead>
+
+            <tr>
+              <th colSpan={4}>
+                KÊ KHAI HÀNG HÓA
+              </th>
+            </tr>
+
+            <tr>
+              <th>Sản phẩm</th>
+              <th className="c">SL</th>
+              <th className="r">Đơn giá</th>
+              <th className="r">Thành tiền</th>
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {items.length > 0 ? (
+
+              items.map((it, i) => (
+
+                <tr key={i}>
+
+                  <td>
+                    {show(it.product)}
+                  </td>
+
+                  <td className="c">
+                    {show(it.qty)}
+                  </td>
+
+                  <td className="r">
+                    {usd(savedNumber(it.price))}
+                  </td>
+
+                  <td className="r">
+
+                    {usd(
+                      savedNumber(it.qty) !== null &&
+                      savedNumber(it.price) !== null
+                        ? num(it.qty) * num(it.price)
+                        : null
+                    )}
+
+                  </td>
+
                 </tr>
-              </thead>
 
-              <tbody>
-                {items.map((it, i) => (
-                  <tr key={i}>
+              ))
 
-                    <td
-                      style={{
-                        whiteSpace: 'normal',
-                        overflowWrap: 'anywhere',
-                      }}
-                    >
-                      {it.product || '—'}
-                    </td>
+            ) : (
 
-                    <td className="c">
-                      {it.qty}
-                    </td>
+              <tr>
+                <td colSpan={4}>
+                  Chưa có sản phẩm kê khai
+                </td>
+              </tr>
 
-                    <td className="r">
-                      {usd(num(it.price))}
-                    </td>
+            )}
 
-                    <td className="r">
-                      {usd(
-                        num(it.qty) * num(it.price)
-                      )}
-                    </td>
+          </tbody>
 
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <tfoot>
 
-            <div
-              className="crc-full"
-              style={{ marginTop: '8px' }}
-            >
-              <b>Giá trị hàng kê khai:</b> {usd(declared)}
-            </div>
+            <tr>
 
-          </>
-        )}
+              <td colSpan={3}>
 
-        {/* ====== TIN NHẮN ====== */}
+                <b>Tổng giá trị hàng kê khai</b>
+
+                <br />
+
+                <small>
+                  Không cộng vào phí vận chuyển
+                </small>
+
+              </td>
+
+              <td className="r">
+                <b>{usd(declared)}</b>
+              </td>
+
+            </tr>
+
+          </tfoot>
+
+        </table>
+
+        {/* ===== TỔNG CƯỚC PHÍ CUỐI CÙNG ===== */}
+
+        <table className="crc-grand-table">
+
+          <colgroup>
+            <col style={{ width: '64%' }} />
+            <col style={{ width: '36%' }} />
+          </colgroup>
+
+          <tbody>
+
+            <tr>
+
+              <td>
+                TỔNG CƯỚC PHÍ VẬN CHUYỂN
+              </td>
+
+              <td>
+                {usd(grandTotal)}{grandTotal !== null ? ' USD' : ''}
+              </td>
+
+            </tr>
+
+          </tbody>
+
+        </table>
+
+        {/* ===== TIN NHẮN ===== */}
 
         {c.allowMsg && (c.msg || '').trim() ? (
+
           <div className="crc-msg">
-            <b>Tin nhắn cho người nhận:</b> {c.msg}
+
+            <b>Tin nhắn cho người nhận:</b>{' '}
+
+            {c.msg}
+
           </div>
+
         ) : null}
 
-        {/* ====== CHỮ KÝ ====== */}
+        {/* ===== CHỮ KÝ ===== */}
 
         <table className="rcpt-signs crc-signs">
+
           <tbody>
+
             <tr>
 
               <td>
@@ -740,24 +1032,39 @@ function CargoReceipt({ order, recvAddr }) {
               </td>
 
             </tr>
+
           </tbody>
+
         </table>
 
       </div>
 
+      {/* ===== LƯU Ý ===== */}
+
       <div className="crc-note">
+
         LƯU Ý: KHÔNG THANH TOÁN BẤT KỲ PHÍ NÀO KHI NHẬN HÀNG
+
       </div>
 
       <div className="crc-note-sub">
-        Cảm ơn quý khách đã sử dụng dịch vụ của BN Logistics &amp; Cargo INC. Mọi ý kiến đóng góp xin liên hệ (626) 885-8259 hoặc kiểm tra tình trạng thùng hàng qua web bnlogistics.us.
+
+        Cảm ơn quý khách đã sử dụng dịch vụ của BN Logistics &amp; Cargo INC.
+        Mọi ý kiến đóng góp xin liên hệ (626) 885-8259 hoặc kiểm tra tình trạng
+        thùng hàng qua web bnlogistics.us.
+
       </div>
 
+      {/* ===== POLICY ===== */}
+
       <div className="crc-policy-ttl">
+
         POLICY
+
       </div>
 
       {CARGO_POLICY.map((p, i) => (
+
         <div className="crc-policy" key={i}>
 
           <b>
@@ -767,27 +1074,40 @@ function CargoReceipt({ order, recvAddr }) {
           {p.t}
 
           {p.b.map((bl, j) => (
+
             <div className="crc-bullet" key={j}>
+
               • {bl}
+
             </div>
+
           ))}
 
         </div>
+
       ))}
 
       <div className="crc-cert">
+
         “I certify that this cargo does not contain unauthorized explosives, incendiaries, or other destructive substances or items. I am aware that this endorsement and original signature and other shipping documents will be retained on file for a minimum of 30 calendar days.”
+
       </div>
 
     </div>
+
   )
 }
 
-// ====== CHỮ KÝ RECEIPT GỬI TIỀN ======
+// ===== CHỮ KÝ GỬI TIỀN =====
+
 function Signs() {
+
   return (
+
     <table className="rcpt-signs">
+
       <tbody>
+
         <tr>
 
           <td>
@@ -801,12 +1121,16 @@ function Signs() {
           </td>
 
         </tr>
+
       </tbody>
+
     </table>
+
   )
 }
 
-// ====== RECEIPT MAIN ======
+// ===== RECEIPT MAIN =====
+
 export default function Receipt() {
 
   const { id } = useParams()
@@ -820,29 +1144,41 @@ export default function Receipt() {
   const [err, setErr] = useState(null)
 
   useEffect(() => {
+
     fetchOrder(id)
       .then(setOrder)
-      .catch((e) => setErr(e.message || String(e)))
+      .catch(e => setErr(e.message || String(e)))
+
   }, [id])
 
   if (err) {
-    return <div className="banner err">{err}</div>
+    return (
+      <div className="banner err">
+        {err}
+      </div>
+    )
   }
 
   if (!order) {
-    return <div className="empty">{t('common.loading')}</div>
+    return (
+      <div className="empty">
+        {t('common.loading')}
+      </div>
+    )
   }
 
   const isBank =
     (order.ben.delivery || '').includes('Chuyển khoản')
 
-  const isCargo = order.orderType === 'cargo'
+  const isCargo =
+    order.orderType === 'cargo'
 
   const senderAddr = [
     order.sender.addr,
     order.sender.city,
     order.sender.state,
     order.sender.zip,
+    order.sender.country,
   ]
     .filter(Boolean)
     .join(', ')
@@ -853,6 +1189,8 @@ export default function Receipt() {
       order.ben.addr,
       order.ben.city,
       order.ben.state || order.ben.province,
+      order.ben.zip,
+      order.ben.country,
     ]
       .filter(Boolean)
       .join(', ')
@@ -864,7 +1202,10 @@ export default function Receipt() {
     recvAddr,
   }
 
+  // ===== NÚT CHỨC NĂNG =====
+
   const actions = (
+
     <div className="receipt-actions no-print">
 
       <button
@@ -897,14 +1238,20 @@ export default function Receipt() {
       </button>
 
     </div>
+
   )
 
-  // ====== RECEIPT GỬI HÀNG ======
+  // ===== RECEIPT GỬI HÀNG =====
 
   if (isCargo) {
+
     return (
+
       <>
-        <style>{RECEIPT_WRAP_CSS}</style>
+
+        <style>
+          {RECEIPT_WRAP_CSS}
+        </style>
 
         {actions}
 
@@ -917,21 +1264,29 @@ export default function Receipt() {
 
             <CargoReceipt
               order={order}
+              senderAddr={senderAddr}
               recvAddr={recvAddr}
             />
 
           </div>
 
         </div>
+
       </>
+
     )
+
   }
 
-  // ====== RECEIPT GỬI TIỀN ======
+  // ===== RECEIPT GỬI TIỀN =====
 
   return (
+
     <>
-      <style>{RECEIPT_WRAP_CSS}</style>
+
+      <style>
+        {RECEIPT_WRAP_CSS}
+      </style>
 
       {actions}
 
@@ -958,13 +1313,17 @@ export default function Receipt() {
           <div className="rcpt-legal">
 
             {LEGAL.map((s, i) => (
+
               <div className="rcpt-legal-sec" key={i}>
 
                 <div className="rcpt-legal-ttl">
+
                   {s.en} / {s.vi}
+
                 </div>
 
                 {s.paras.map((p, j) => (
+
                   <div
                     className={
                       p.en
@@ -973,11 +1332,15 @@ export default function Receipt() {
                     }
                     key={j}
                   >
+
                     {p.text}
+
                   </div>
+
                 ))}
 
               </div>
+
             ))}
 
           </div>
@@ -985,11 +1348,15 @@ export default function Receipt() {
           {/* ===== BẢN SAO ===== */}
 
           <div className="rcpt-copydiv">
-            — — — — — — — — — — &nbsp; COPY / BẢN SAO &nbsp; — — — — — — — — — —
+
+            COPY / BẢN SAO
+
           </div>
 
           <table className="rcpt-copymeta">
+
             <tbody>
+
               <tr>
 
                 <td>
@@ -1005,7 +1372,9 @@ export default function Receipt() {
                 </td>
 
               </tr>
+
             </tbody>
+
           </table>
 
           <Parties {...parts} />
@@ -1013,7 +1382,11 @@ export default function Receipt() {
           <Signs />
 
         </div>
+
       </div>
+
     </>
+
   )
+
 }
