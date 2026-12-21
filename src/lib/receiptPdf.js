@@ -1,6 +1,6 @@
 // BN LOGISTICS & CARGO INC
-// RECEIPT PDF V5
-// IN RIÊNG - FULL WIDTH - 1 PAGE LETTER
+// RECEIPT PDF V6
+// FULL WIDTH - LETTER - IOS FRIENDLY
 
 export async function downloadReceiptPdf({ order } = {}) {
 
@@ -12,8 +12,8 @@ export async function downloadReceiptPdf({ order } = {}) {
     return
   }
 
-  let printSheet = null
-  let printStyle = null
+  let sheet = null
+  let style = null
 
   try {
 
@@ -40,25 +40,25 @@ export async function downloadReceiptPdf({ order } = {}) {
     const pageH =
       doc.internal.pageSize.getHeight()
 
+    // Lề giấy 6mm
+
     const margin = 6
 
     const maxW = pageW - margin * 2
     const maxH = pageH - margin * 2
 
-    // ===== TẠO BẢN RECEIPT RIÊNG =====
+    // ===== TẠO BẢN IN RIÊNG =====
 
-    printSheet = original.cloneNode(true)
+    sheet = original.cloneNode(true)
 
-    printSheet.id = 'receipt-pdf-letter'
+    sheet.id = 'receipt-pdf-v6'
 
-    const elements = [
-      printSheet,
-      ...printSheet.querySelectorAll('*'),
+    const nodes = [
+      sheet,
+      ...sheet.querySelectorAll('*'),
     ]
 
-    elements.forEach((node) => {
-
-      // Đổi tên class để không bị CSS website đè lên
+    nodes.forEach(node => {
 
       const oldClass =
         node.getAttribute('class')
@@ -74,29 +74,42 @@ export async function downloadReceiptPdf({ order } = {}) {
         )
       }
 
-      // Giữ nguyên cấu trúc mã vạch SVG
+      // Giữ nguyên mã vạch SVG
 
-      const isSvg =
+      if (
         node.namespaceURI ===
-          'http://www.w3.org/2000/svg'
-
-      if (isSvg) return
-
-      // Giữ chiều rộng cột của bảng
+        'http://www.w3.org/2000/svg'
+      ) {
+        return
+      }
 
       if (node.tagName !== 'COL') {
         node.removeAttribute('style')
       }
 
-      if (node !== printSheet) {
+      if (node !== sheet) {
         node.removeAttribute('id')
       }
+
+      // Ngăn Safari tự thay đổi kích thước chữ
+
+      node.style.setProperty(
+        '-webkit-text-size-adjust',
+        'none',
+        'important'
+      )
+
+      node.style.setProperty(
+        'text-size-adjust',
+        'none',
+        'important'
+      )
 
     })
 
     // ===== GIỮ TỶ LỆ MÃ VẠCH =====
 
-    printSheet.querySelectorAll('svg').forEach(svg => {
+    sheet.querySelectorAll('svg').forEach(svg => {
 
       const w = parseFloat(
         svg.getAttribute('width')
@@ -124,19 +137,19 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     })
 
-    // ===== CSS RIÊNG CHO PDF =====
+    // ===== CSS RECEIPT RIÊNG =====
 
-    printStyle =
-      document.createElement('style')
+    style = document.createElement('style')
 
-    printStyle.textContent = `
+    style.textContent = `
 
-      #receipt-pdf-letter {
+      #receipt-pdf-v6 {
+
         position: absolute !important;
         top: 0 !important;
         left: 0 !important;
-        z-index: -2147483647 !important;
 
+        z-index: -2147483647 !important;
         pointer-events: none !important;
 
         display: block !important;
@@ -162,55 +175,70 @@ export async function downloadReceiptPdf({ order } = {}) {
         line-height: 1.15 !important;
 
         box-sizing: border-box !important;
-        overflow: visible !important;
 
+        overflow: visible !important;
         transform: none !important;
         box-shadow: none !important;
-        zoom: 1 !important;
+
         opacity: 1 !important;
         visibility: visible !important;
+
+        -webkit-text-size-adjust: none !important;
+        text-size-adjust: none !important;
       }
 
-      #receipt-pdf-letter * {
+      #receipt-pdf-v6 * {
+
         box-sizing: border-box !important;
+
+        font-family: inherit !important;
+
+        color: #000000 !important;
 
         white-space: normal !important;
         overflow-wrap: anywhere !important;
         word-break: normal !important;
 
-        font-family: inherit !important;
-
-        color: #000000 !important;
+        -webkit-text-size-adjust: none !important;
+        text-size-adjust: none !important;
       }
 
-      #receipt-pdf-letter b,
-      #receipt-pdf-letter strong {
+      #receipt-pdf-v6 b,
+      #receipt-pdf-v6 strong {
+        font-size: inherit !important;
+        line-height: inherit !important;
         font-weight: bold !important;
-        font-size: inherit !important;
       }
 
-      #receipt-pdf-letter span {
+      #receipt-pdf-v6 span {
         font-size: inherit !important;
+        line-height: inherit !important;
       }
 
-      #receipt-pdf-letter small {
+      #receipt-pdf-v6 small {
         font-size: 10px !important;
       }
 
-      /* ===== CARGO RECEIPT ===== */
+      /* ===== RECEIPT GỬI HÀNG ===== */
 
-      #receipt-pdf-letter .pdf-crc {
+      #receipt-pdf-v6 .pdf-crc {
+
         width: 100% !important;
-        padding: 0 !important;
+
         margin: 0 !important;
+        padding: 0 !important;
+
         height: auto !important;
         min-height: 0 !important;
+
         font-size: 13px !important;
+        line-height: 1.15 !important;
       }
 
-      /* ===== HEADER CÔNG TY ===== */
+      /* ===== HEADER ===== */
 
-      #receipt-pdf-letter .pdf-crc-head {
+      #receipt-pdf-v6 .pdf-crc-head {
+
         display: grid !important;
 
         grid-template-columns:
@@ -218,73 +246,89 @@ export async function downloadReceiptPdf({ order } = {}) {
           minmax(0, 1fr) !important;
 
         align-items: start !important;
+
         gap: 12px !important;
 
         margin: 0 0 8px !important;
         padding: 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-co,
-      #receipt-pdf-letter .pdf-crc-head-right {
-        min-width: 0 !important;
+      #receipt-pdf-v6 .pdf-crc-co,
+      #receipt-pdf-v6 .pdf-crc-head-right {
+
         width: auto !important;
         max-width: 100% !important;
+        min-width: 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-co-name {
-        font-size: 18px !important;
+      #receipt-pdf-v6 .pdf-crc-co-name {
+
+        font-size: 20px !important;
         font-weight: bold !important;
+
         line-height: 1.1 !important;
+
         margin: 0 0 4px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-co-addr {
+      #receipt-pdf-v6 .pdf-crc-co-addr {
+
         font-size: 11px !important;
         line-height: 1.2 !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-head-right {
+      #receipt-pdf-v6 .pdf-crc-head-right {
         text-align: right !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-barcode {
+      #receipt-pdf-v6 .pdf-crc-barcode {
+
         display: block !important;
 
         width: 100% !important;
-        max-width: 285px !important;
+        max-width: 290px !important;
 
         height: auto !important;
+
         margin-left: auto !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-code {
+      #receipt-pdf-v6 .pdf-crc-code {
+
         font-size: 15px !important;
         font-weight: bold !important;
+
+        line-height: 1.15 !important;
+
         margin-top: 3px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-date,
-      #receipt-pdf-letter .pdf-crc-emp {
+      #receipt-pdf-v6 .pdf-crc-date,
+      #receipt-pdf-v6 .pdf-crc-emp {
+
         font-size: 11px !important;
         line-height: 1.15 !important;
       }
 
       /* ===== KHUNG NGOÀI ===== */
 
-      #receipt-pdf-letter .pdf-crc-rows {
-        border: 1px solid #000 !important;
+      #receipt-pdf-v6 .pdf-crc-rows {
 
         width: 100% !important;
+
         padding: 4px !important;
         margin: 0 !important;
 
         height: auto !important;
         min-height: 0 !important;
+
+        border: 1px solid #000 !important;
       }
 
-      /* ===== TOÀN BỘ BẢNG ===== */
+      /* ===== BẢNG THÔNG TIN ===== */
 
-      #receipt-pdf-letter table {
+      #receipt-pdf-v6 table {
+
         display: table !important;
 
         width: 100% !important;
@@ -292,25 +336,30 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         border-collapse: collapse !important;
         border-spacing: 0 !important;
+
         table-layout: fixed !important;
 
         margin: 3px 0 !important;
 
-        height: auto !important;
-        min-height: 0 !important;
-
         font-size: 13px !important;
         line-height: 1.15 !important;
-      }
 
-      #receipt-pdf-letter tr {
-        display: table-row !important;
         height: auto !important;
         min-height: 0 !important;
       }
 
-      #receipt-pdf-letter td,
-      #receipt-pdf-letter th {
+      #receipt-pdf-v6 tr {
+
+        display: table-row !important;
+
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+      }
+
+      #receipt-pdf-v6 th,
+      #receipt-pdf-v6 td {
+
         display: table-cell !important;
 
         font-size: 13px !important;
@@ -328,345 +377,485 @@ export async function downloadReceiptPdf({ order } = {}) {
         overflow-wrap: anywhere !important;
       }
 
-      #receipt-pdf-letter th {
-        text-align: center !important;
+      #receipt-pdf-v6 th {
+
         font-weight: bold !important;
+        text-align: center !important;
+
         background: #ffffff !important;
       }
 
-      /* ===== ĐƯỜNG VIỀN LIỀN MẠCH ===== */
+      /* ===== VIỀN LIỀN NÉT ===== */
 
-      #receipt-pdf-letter .pdf-crc-rows table,
-      #receipt-pdf-letter .pdf-crc-rows td,
-      #receipt-pdf-letter .pdf-crc-rows th,
-      #receipt-pdf-letter .pdf-rcpt-grid,
-      #receipt-pdf-letter .pdf-rcpt-grid td,
-      #receipt-pdf-letter .pdf-rcpt-grid th {
+      #receipt-pdf-v6 .pdf-crc-rows table,
+      #receipt-pdf-v6 .pdf-crc-rows td,
+      #receipt-pdf-v6 .pdf-crc-rows th,
+      #receipt-pdf-v6 .pdf-rcpt-grid,
+      #receipt-pdf-v6 .pdf-rcpt-grid td,
+      #receipt-pdf-v6 .pdf-rcpt-grid th {
+
         border: 1px solid #000 !important;
       }
 
       /* ===== CHI TIẾT PHÍ ===== */
 
-      #receipt-pdf-letter .pdf-crc-fee-table td:first-child {
+      #receipt-pdf-v6 .pdf-crc-fee-table
+      td:first-child {
+
         font-weight: bold !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-fee-table td:last-child {
+      #receipt-pdf-v6 .pdf-crc-fee-table
+      td:last-child {
+
         text-align: right !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-fee-grand td {
+      #receipt-pdf-v6 .pdf-crc-fee-grand td {
+
         font-weight: bold !important;
+
         border-top: 2px solid #000 !important;
       }
 
-      /* ===== BẢNG KÊ KHAI ===== */
+      /* ===== KÊ KHAI HÀNG ===== */
 
-      #receipt-pdf-letter .pdf-r {
+      #receipt-pdf-v6 .pdf-r {
         text-align: right !important;
       }
 
-      #receipt-pdf-letter .pdf-c {
+      #receipt-pdf-v6 .pdf-c {
         text-align: center !important;
       }
 
-      /* ===== TỔNG CƯỚC PHÍ ===== */
+      /* ===== TỔNG CƯỚC ===== */
 
-      #receipt-pdf-letter .pdf-crc-grand-table {
+      #receipt-pdf-v6 .pdf-crc-grand-table {
+
         border: 2px solid #000 !important;
+
         margin-top: 5px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-grand-table td {
+      #receipt-pdf-v6 .pdf-crc-grand-table td {
+
         border: 2px solid #000 !important;
 
-        font-size: 16px !important;
+        font-size: 17px !important;
         font-weight: bold !important;
 
-        padding: 5px 7px !important;
+        line-height: 1.15 !important;
+
+        padding: 6px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-grand-table td:last-child {
+      #receipt-pdf-v6 .pdf-crc-grand-table
+      td:last-child {
+
         text-align: right !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-total {
-        font-size: 16px !important;
+      #receipt-pdf-v6 .pdf-crc-total {
+
+        font-size: 17px !important;
         font-weight: bold !important;
+
         margin: 4px 0 !important;
       }
 
       /* ===== THÔNG TIN PHỤ ===== */
 
-      #receipt-pdf-letter .pdf-crc-row {
+      #receipt-pdf-v6 .pdf-crc-row {
+
         display: grid !important;
+
         grid-template-columns:
           minmax(0, 1fr)
           minmax(0, 1fr) !important;
 
         gap: 5px !important;
-        font-size: 13px !important;
+
         margin: 2px 0 !important;
+
+        font-size: 13px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-full,
-      #receipt-pdf-letter .pdf-crc-msg {
+      #receipt-pdf-v6 .pdf-crc-full,
+      #receipt-pdf-v6 .pdf-crc-msg {
+
         font-size: 13px !important;
+
         margin: 3px 0 !important;
       }
 
       /* ===== CHỮ KÝ ===== */
 
-      #receipt-pdf-letter .pdf-rcpt-signs,
-      #receipt-pdf-letter .pdf-crc-signs {
+      #receipt-pdf-v6 .pdf-crc-rows
+      .pdf-rcpt-signs,
+
+      #receipt-pdf-v6 .pdf-rcpt-signs,
+      #receipt-pdf-v6 .pdf-crc-signs {
+
         width: 100% !important;
 
-        margin: 8px 0 3px !important;
+        margin: 7px 0 3px !important;
         padding: 0 !important;
 
-        border: 0 !important;
         height: auto !important;
         min-height: 0 !important;
+
+        border: none !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-signs td {
+      #receipt-pdf-v6 .pdf-crc-rows
+      .pdf-rcpt-signs td,
+
+      #receipt-pdf-v6 .pdf-rcpt-signs td {
+
         width: 50% !important;
+
+        font-size: 12px !important;
+        line-height: 1.15 !important;
+
+        height: auto !important;
+        min-height: 0 !important;
 
         padding: 2px 12px !important;
 
-        border: 0 !important;
-        font-size: 11px !important;
-
-        height: auto !important;
-        min-height: 0 !important;
+        border: none !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-sigline {
-        width: 100% !important;
-        height: 1px !important;
+      #receipt-pdf-v6 .pdf-rcpt-sigline {
 
-        margin: 25px 0 4px !important;
+        width: 100% !important;
+
+        height: 1px !important;
+        min-height: 0 !important;
+
+        margin: 35px 0 4px !important;
+
         padding: 0 !important;
 
-        border: 0 !important;
+        border: none !important;
+
         border-top: 1px solid #000 !important;
       }
 
       /* ===== LƯU Ý ===== */
 
-      #receipt-pdf-letter .pdf-crc-note {
+      #receipt-pdf-v6 .pdf-crc-note {
+
         font-size: 12px !important;
         font-weight: bold !important;
 
-        line-height: 1.15 !important;
         text-align: center !important;
 
-        margin: 7px 0 3px !important;
+        line-height: 1.15 !important;
+
+        margin: 6px 0 3px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-note-sub {
+      #receipt-pdf-v6 .pdf-crc-note-sub {
+
         font-size: 11px !important;
         font-style: italic !important;
 
-        line-height: 1.15 !important;
         text-align: center !important;
+
+        line-height: 1.15 !important;
 
         margin: 3px 0 !important;
       }
 
       /* ===== POLICY ===== */
 
-      #receipt-pdf-letter .pdf-crc-policy-ttl {
+      #receipt-pdf-v6 .pdf-crc-policy-ttl {
+
         font-size: 14px !important;
         font-weight: bold !important;
 
         text-align: center !important;
 
-        margin: 6px 0 3px !important;
+        margin: 5px 0 3px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-policy {
-        font-size: 11px !important;
-        line-height: 1.16 !important;
+      #receipt-pdf-v6 .pdf-crc-policy {
+
+        font-size: 11.5px !important;
+        line-height: 1.15 !important;
 
         text-align: justify !important;
 
         margin: 3px 0 !important;
+
         padding: 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-bullet {
-        font-size: 11px !important;
-        line-height: 1.16 !important;
+      #receipt-pdf-v6 .pdf-crc-bullet {
+
+        font-size: 11.5px !important;
+        line-height: 1.15 !important;
 
         margin: 1px 0 !important;
+
         padding-left: 10px !important;
       }
 
-      #receipt-pdf-letter .pdf-crc-cert {
+      #receipt-pdf-v6 .pdf-crc-cert {
+
         font-size: 11px !important;
         font-weight: bold !important;
 
-        line-height: 1.15 !important;
         text-align: center !important;
+
+        line-height: 1.15 !important;
 
         margin: 6px 0 0 !important;
       }
 
       /* ===== RECEIPT GỬI TIỀN ===== */
 
-      #receipt-pdf-letter .pdf-rcpt-bigttl {
+      #receipt-pdf-v6 .pdf-rcpt-bigttl {
+
         font-size: 22px !important;
         font-weight: bold !important;
+
         text-align: center !important;
+
         margin: 3px 0 5px !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-metarow td,
-      #receipt-pdf-letter .pdf-rcpt-copymeta td {
+      #receipt-pdf-v6 .pdf-rcpt-metarow td,
+      #receipt-pdf-v6 .pdf-rcpt-copymeta td {
+
         font-size: 11px !important;
+
         padding: 3px !important;
-        border: 0 !important;
+
+        border: none !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-grid td {
-        vertical-align: top !important;
+      #receipt-pdf-v6 .pdf-rcpt-grid td {
+
         width: 50% !important;
+
+        vertical-align: top !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-line {
+      #receipt-pdf-v6 .pdf-rcpt-line {
+
         display: block !important;
 
         font-size: 12px !important;
         line-height: 1.2 !important;
 
         height: auto !important;
+
         margin: 1px 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-lk {
+      #receipt-pdf-v6 .pdf-lk {
+
         display: inline !important;
+
         font-style: italic !important;
       }
 
-      #receipt-pdf-letter .pdf-lv {
+      #receipt-pdf-v6 .pdf-lv {
+
         display: inline !important;
+
         font-weight: bold !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-legal {
+      #receipt-pdf-v6 .pdf-rcpt-legal {
+
         border-top: 1px solid #000 !important;
+
         margin: 4px 0 !important;
+
         padding-top: 4px !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-legal-sec {
+      #receipt-pdf-v6 .pdf-rcpt-legal-sec {
+
         margin: 3px 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-legal-ttl {
+      #receipt-pdf-v6 .pdf-rcpt-legal-ttl {
+
         font-size: 11px !important;
         font-weight: bold !important;
 
         margin: 3px 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-legal-en,
-      #receipt-pdf-letter .pdf-rcpt-legal-vi {
+      #receipt-pdf-v6 .pdf-rcpt-legal-en,
+      #receipt-pdf-v6 .pdf-rcpt-legal-vi {
+
         font-size: 10px !important;
         line-height: 1.15 !important;
 
         margin: 2px 0 !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-legal-vi {
+      #receipt-pdf-v6 .pdf-rcpt-legal-vi {
+
         font-style: italic !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-copydiv {
+      #receipt-pdf-v6 .pdf-rcpt-copydiv {
+
         display: flex !important;
+
         align-items: center !important;
+
         gap: 6px !important;
 
         margin: 5px 0 !important;
+
         font-size: 11px !important;
-        text-align: center !important;
       }
 
-      #receipt-pdf-letter .pdf-rcpt-copydiv::before,
-      #receipt-pdf-letter .pdf-rcpt-copydiv::after {
+      #receipt-pdf-v6 .pdf-rcpt-copydiv::before,
+      #receipt-pdf-v6 .pdf-rcpt-copydiv::after {
+
         content: "";
+
         flex: 1;
+
         border-top: 1px solid #000 !important;
       }
 
-      /* ===== CHẾ ĐỘ GỌN ===== */
+      /* ===== CHẾ ĐỘ THU GỌN ===== */
 
-      #receipt-pdf-letter.pdf-compact td,
-      #receipt-pdf-letter.pdf-compact th {
-        font-size: 12px !important;
-        padding: 2px 4px !important;
+      #receipt-pdf-v6.pdf-compact th,
+      #receipt-pdf-v6.pdf-compact td {
+
+        padding: 2px 5px !important;
       }
 
-      #receipt-pdf-letter.pdf-compact .pdf-crc-policy,
-      #receipt-pdf-letter.pdf-compact .pdf-crc-bullet {
+      #receipt-pdf-v6.pdf-compact
+      .pdf-crc-policy,
+
+      #receipt-pdf-v6.pdf-compact
+      .pdf-crc-bullet {
+
         font-size: 10.5px !important;
         line-height: 1.12 !important;
       }
 
-      #receipt-pdf-letter.pdf-compact .pdf-rcpt-sigline {
-        margin-top: 20px !important;
+      #receipt-pdf-v6.pdf-compact
+      .pdf-rcpt-sigline {
+
+        margin-top: 28px !important;
       }
 
-      #receipt-pdf-letter.pdf-compact .pdf-crc-grand-table td {
-        font-size: 15px !important;
-      }
+      #receipt-pdf-v6 .pdf-no-print,
+      #receipt-pdf-v6 .pdf-receipt-actions {
 
-      #receipt-pdf-letter .pdf-no-print,
-      #receipt-pdf-letter .pdf-receipt-actions {
         display: none !important;
       }
 
     `
 
-    document.head.appendChild(printStyle)
+    document.head.appendChild(style)
 
-    document.body.appendChild(printSheet)
+    document.body.appendChild(sheet)
 
-    // ===== ĐỢI BỐ CỤC HOÀN THÀNH =====
+    // ===== CHỜ FONT =====
 
     if (document.fonts?.ready) {
       await document.fonts.ready
     }
 
-    await new Promise(resolve =>
-      requestAnimationFrame(resolve)
-    )
-
-    // ===== KIỂM TRA CHIỀU CAO =====
-
-    const targetHeight =
-      770 * maxH / maxW
-
-    if (
-      printSheet.scrollHeight >
-      targetHeight
-    ) {
-
-      printSheet.classList.add(
-        'pdf-compact'
-      )
-
-      await new Promise(resolve =>
+    const nextFrame = () =>
+      new Promise(resolve =>
         requestAnimationFrame(resolve)
       )
 
+    await nextFrame()
+
+    // ===== TỰ ĐỘNG ĐIỀU CHỈNH CHIỀU RỘNG =====
+
+    let captureWidth = 770
+
+    const setWidth = (width) => {
+
+      sheet.style.setProperty(
+        'width',
+        `${width}px`,
+        'important'
+      )
+
+      sheet.style.setProperty(
+        'min-width',
+        `${width}px`,
+        'important'
+      )
+
+      sheet.style.setProperty(
+        'max-width',
+        `${width}px`,
+        'important'
+      )
     }
 
-    // ===== CHỤP BẢN IN RIÊNG =====
+    const getHeight = () =>
+      Math.max(
+        sheet.scrollHeight,
+        sheet.getBoundingClientRect().height
+      )
+
+    const maxHeightForWidth = () =>
+      captureWidth * maxH / maxW
+
+    setWidth(captureWidth)
+
+    await nextFrame()
+
+    // Thu gọn khoảng cách trước
+
+    if (
+      getHeight() >
+      maxHeightForWidth()
+    ) {
+
+      sheet.classList.add('pdf-compact')
+
+      await nextFrame()
+    }
+
+    // Nếu vẫn dài, mở rộng bố cục để
+    // tận dụng chiều ngang của giấy
+
+    for (let i = 0; i < 9; i++) {
+
+      if (
+        getHeight() <=
+        maxHeightForWidth()
+      ) {
+        break
+      }
+
+      if (captureWidth >= 1050) {
+        break
+      }
+
+      captureWidth = Math.min(
+        captureWidth + 32,
+        1050
+      )
+
+      setWidth(captureWidth)
+
+      await nextFrame()
+    }
+
+    // ===== CHỤP RECEIPT =====
 
     const canvas =
-      await html2canvas(printSheet, {
+      await html2canvas(sheet, {
 
         scale: 2,
 
@@ -680,21 +869,52 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         windowHeight: Math.max(
           1200,
-          printSheet.scrollHeight + 20
+          Math.ceil(getHeight()) + 20
         ),
 
         scrollX: 0,
         scrollY: 0,
 
+        onclone: (clonedDoc) => {
+
+          clonedDoc.documentElement.style
+            .setProperty(
+              '-webkit-text-size-adjust',
+              'none',
+              'important'
+            )
+
+          clonedDoc.body.style.setProperty(
+            '-webkit-text-size-adjust',
+            'none',
+            'important'
+          )
+
+          clonedDoc.documentElement.style
+            .setProperty(
+              'text-size-adjust',
+              'none',
+              'important'
+            )
+
+          clonedDoc.body.style.setProperty(
+            'text-size-adjust',
+            'none',
+            'important'
+          )
+
+        },
+
       })
 
     if (!canvas.width || !canvas.height) {
+
       throw new Error(
-        'Không thể tạo ảnh biên nhận.'
+        'Không thể tạo biên nhận.'
       )
     }
 
-    // ===== CO VỪA MỘT TRANG =====
+    // ===== CO VỪA KHỔ LETTER =====
 
     const ratio = Math.min(
       maxW / canvas.width,
@@ -712,31 +932,38 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     const y = margin
 
-    // ===== ĐƯA VÀO PDF =====
+    // ===== TẠO PDF =====
 
     doc.addImage(
-      canvas.toDataURL('image/png'),
-      'PNG',
+
+      canvas.toDataURL('image/jpeg', 0.98),
+
+      'JPEG',
+
       x,
       y,
+
       finalW,
-      finalH,
-      undefined,
-      'FAST'
+      finalH
+
     )
 
-    // ===== TẢI PDF =====
+    // ===== TẢI FILE =====
 
     doc.save(
-      'receipt-letter-v5-' +
+
+      'receipt-letter-v6-' +
+
       (order?.code || 'order') +
+
       '.pdf'
+
     )
 
   } catch (error) {
 
     console.error(
-      'Receipt PDF error:',
+      'Receipt PDF V6 Error:',
       error
     )
 
@@ -747,16 +974,15 @@ export async function downloadReceiptPdf({ order } = {}) {
 
   } finally {
 
-    // Xóa bản in tạm, giữ nguyên giao diện website
+    // Xóa bản in tạm
 
-    if (printSheet) {
-      printSheet.remove()
+    if (sheet) {
+      sheet.remove()
     }
 
-    if (printStyle) {
-      printStyle.remove()
+    if (style) {
+      style.remove()
     }
 
   }
-
 }
