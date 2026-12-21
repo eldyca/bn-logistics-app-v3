@@ -1,859 +1,1292 @@
-
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useRef } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useAuth } from '../context/AuthContext'
-import { useOrders } from '../context/OrdersContext'
-import {
-  listMembers,
-  listMemberProfiles,
-  adminCreateMember,
-  removeMember,
-  setMemberPermissions,
-  setMemberActive,
-  adminResetMemberPassword,
-  updateMemberName,
-} from '../lib/supabase'
-import { exportOrders } from '../lib/exportCsv'
+import JsBarcode from 'jsbarcode'
+import { fetchOrder } from '../lib/data'
+import { fmt, fdate, num } from '../lib/format'
+import { downloadReceiptPdf } from '../lib/receiptPdf'
 
-const PERM_KEYS = [
-  'can_create',
-  'can_edit',
-  'can_delete',
-  'can_change_status',
-  'can_view_receipt',
-  'can_manage_customers',
-  'can_manage_members',
-  'can_manage_cargo',
-]
+// ====== CSS RECEIPT ======
+const RECEIPT_WRAP_CSS = `
+  #receipt-sheet .rcpt-grid {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: 1px solid #000 !important;
+  }
 
-const DEFAULT_PERMS = {
-  can_create: true,
-  can_edit: true,
-  can_delete: false,
-  can_change_status: true,
-  can_view_receipt: true,
-  can_manage_customers: true,
-  can_manage_members: false,
-  can_manage_cargo: true,
+  #receipt-sheet .rcpt-grid th,
+  #receipt-sheet .rcpt-grid td {
+    width: 50% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    vertical-align: top !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    height: auto !important;
+    max-height: none !important;
+    border: 1px solid #000 !important;
+  }
+
+  #receipt-sheet .rcpt-grid tr {
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  #receipt-sheet .rcpt-grid tbody tr:last-child td {
+    border-bottom: 1px solid #000 !important;
+  }
+
+  #receipt-sheet .rcpt-line {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    height: auto !important;
+    max-height: none !important;
+    line-height: 1.4 !important;
+  }
+
+  #receipt-sheet .rcpt-line .lk,
+  #receipt-sheet .rcpt-line .lv {
+    display: inline !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+
+  #receipt-sheet .rcpt-metarow td,
+  #receipt-sheet .rcpt-copymeta td {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    height: auto !important;
+  }
+
+  #receipt-sheet .crc-head {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 12px !important;
+    align-items: start !important;
+  }
+
+  #receipt-sheet .crc-co,
+  #receipt-sheet .crc-head-right {
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #receipt-sheet .crc-co-name,
+  #receipt-sheet .crc-code,
+  #receipt-sheet .crc-emp {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #receipt-sheet .crc-barcode {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    margin-left: auto !important;
+  }
+
+  #receipt-sheet .crc-rows {
+    border: 1px solid #000 !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    height: auto !important;
+  }
+
+  #receipt-sheet .crc-detail-table,
+  #receipt-sheet .crc-fee-table,
+  #receipt-sheet .rcpt-decl {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: 1px solid #000 !important;
+    margin: 8px 0 !important;
+  }
+
+  #receipt-sheet .crc-detail-table th,
+  #receipt-sheet .crc-detail-table td,
+  #receipt-sheet .crc-fee-table th,
+  #receipt-sheet .crc-fee-table td,
+  #receipt-sheet .rcpt-decl th,
+  #receipt-sheet .rcpt-decl td {
+    border: 1px solid #000 !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 5px 6px !important;
+    vertical-align: top !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    line-height: 1.3 !important;
+  }
+
+  #receipt-sheet .crc-detail-table th,
+  #receipt-sheet .crc-fee-table th,
+  #receipt-sheet .rcpt-decl th {
+    text-align: center !important;
+    background: transparent !important;
+    color: #000 !important;
+  }
+
+  #receipt-sheet .crc-fee-table td:last-child,
+  #receipt-sheet .rcpt-decl .r {
+    text-align: right !important;
+  }
+
+  #receipt-sheet .rcpt-decl .c {
+    text-align: center !important;
+  }
+
+  #receipt-sheet .crc-fee-table .crc-fee-grand td {
+    font-weight: bold !important;
+    border-top: 2px solid #000 !important;
+  }
+
+  #receipt-sheet .crc-signs,
+  #receipt-sheet .rcpt-signs {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+
+  #receipt-sheet .rcpt-signs td {
+    width: 50% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #receipt-sheet .rcpt-sigline {
+    border-top: 1px solid #000 !important;
+    border-bottom: 0 !important;
+  }
+
+  #receipt-sheet .rcpt-copydiv {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    border: 0 !important;
+    white-space: normal !important;
+  }
+
+  #receipt-sheet .rcpt-copydiv::before,
+  #receipt-sheet .rcpt-copydiv::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid #000 !important;
+  }
+
+  #receipt-sheet .crc-row > span,
+  #receipt-sheet .crc-full,
+  #receipt-sheet .crc-total,
+  #receipt-sheet .crc-msg {
+    min-width: 0;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+`
+
+// ====== TRẠNG THÁI SONG NGỮ ======
+
+const STATUS_BI = {
+  pending: 'Chờ xử lý / Pending',
+  processing: 'Đang xử lý / Processing',
+  completed: 'Hoàn tất / Completed',
+  cancelled: 'Đã huỷ / Cancelled',
 }
 
-export default function Company() {
-  const { t } = useTranslation()
+// ====== ĐIỀU KHOẢN GỬI TIỀN ======
 
-  const {
-    role,
-    company,
-    user,
-    isSuperAdmin,
-    displayName,
-    refreshMembership,
-  } = useAuth()
+const LEGAL = [
+  {
+    en: 'RIGHT TO A REFUND',
+    vi: 'QUYỀN ĐƯỢC HOÀN TIỀN',
+    paras: [
+      {
+        en: true,
+        text: 'The sender is entitled to a refund if, within 10 days after the Company receives the sender’s funds, the Company fails to transfer the money or fails to deliver it to the designated recipient, unless the sender has provided other instructions.',
+      },
+      {
+        en: false,
+        text: 'Người gửi sẽ được hoàn lại tiền nếu trong vòng 10 ngày kể từ ngày Công Ty nhận tiền của quý vị mà không chuyển được số tiền đó hoặc không giao được cho người nhận mà quý vị đã yêu cầu, trừ khi người gửi có yêu cầu khác.',
+      },
+      {
+        en: true,
+        text: 'If the funds have not been transferred in accordance with the sender’s instructions, the sender has the right to request a refund. To receive the refund, the sender must present the original receipt at the Company’s office.',
+      },
+      {
+        en: false,
+        text: 'Khi số tiền chưa được chuyển giao theo yêu cầu của người gửi, người gửi có quyền yêu cầu hoàn lại tiền. Để nhận lại tiền, người gửi phải mang biên nhận gốc đến văn phòng Công Ty.',
+      },
+    ],
+  },
+  {
+    en: "SENDER'S RIGHT TO CANCEL AND RECEIVE A REFUND",
+    vi: 'QUYỀN CỦA NGƯỜI GỬI ĐỐI VỚI VIỆC HỦY GIAO DỊCH VÀ HOÀN TIỀN',
+    paras: [
+      {
+        en: true,
+        text: 'You may cancel the transaction and receive a full refund within thirty (30) minutes of payment, unless the funds have already been received by the beneficiary or deposited into an account.',
+      },
+      {
+        en: false,
+        text: 'Quý vị có thể hủy giao dịch và được hoàn lại toàn bộ số tiền trong vòng ba mươi (30) phút kể từ thời điểm thanh toán, trừ khi khoản tiền đó đã được người nhận nhận hoặc đã được ghi có vào tài khoản.',
+      },
+    ],
+  },
+  {
+    en: 'ERROR RESOLUTION',
+    vi: 'GIẢI QUYẾT SAI SÓT',
+    paras: [
+      {
+        en: true,
+        text: 'If you believe there is an error in your transaction, please contact us at (626) 885-8259 within forty-eight (48) hours.',
+      },
+      {
+        en: false,
+        text: 'Nếu quý vị cho rằng có sai sót trong giao dịch của mình, vui lòng liên hệ với chúng tôi qua số điện thoại (626) 885-8259 trong vòng bốn mươi tám (48) giờ.',
+      },
+    ],
+  },
+  {
+    en: 'PRIVACY POLICY',
+    vi: 'CHÍNH SÁCH QUYỀN RIÊNG TƯ',
+    paras: [
+      {
+        en: true,
+        text: 'We do not disclose any non-public personal or financial information of its customers to third parties, except as permitted by law or as necessary to process and complete transactions requested and authorized by the customer.',
+      },
+      {
+        en: false,
+        text: 'Chúng tôi không tiết lộ bất kỳ thông tin cá nhân hoặc thông tin tài chính không công khai nào của khách hàng cho bên thứ ba, ngoại trừ các trường hợp được pháp luật cho phép hoặc cần thiết để xử lý và thực hiện giao dịch mà quý khách đã yêu cầu và cho phép.',
+      },
+    ],
+  },
+]
 
-  const { orders, clearAll } = useOrders()
+// ====== DÒNG THÔNG TIN ======
 
-  const isAdmin = role === 'admin' || isSuperAdmin === true
-  const canCreateMember = isSuperAdmin === true
-  const myId = user?.id
+function Line({ k, v }) {
+  return (
+    <div className="rcpt-line">
+      <span className="lk">{k}:</span>{' '}
+      <span className="lv">{v ?? ''}</span>
+    </div>
+  )
+}
 
-  const [members, setMembers] = useState([])
-  const [profiles, setProfiles] = useState({})
-  const [email, setEmail] = useState('')
-  const [fullName, setFullName] = useState('')
-  const [password, setPassword] = useState('')
-  const [inviteRole, setInviteRole] = useState('staff')
-  const [invitePerms, setInvitePerms] = useState({ ...DEFAULT_PERMS })
-  const [creating, setCreating] = useState(false)
-  const [msg, setMsg] = useState(null)
-  const [editingUser, setEditingUser] = useState(null)
-  const [editingName, setEditingName] = useState('')
-  const [savingName, setSavingName] = useState(false)
-  const [nameError, setNameError] = useState('')
+// ====== HEADER GỬI TIỀN ======
 
-  const load = useCallback(async () => {
-    try {
-      const ms = await listMembers()
-      setMembers(ms)
+function Header({ order, title }) {
+  return (
+    <div className="rcpt-head">
 
-      const profs = await listMemberProfiles(
-        ms.map((m) => m.user_id)
-      )
+      <div className="rcpt-bigttl">
+        {title || 'CUSTOMER RECEIPT'}
+      </div>
 
-      setProfiles(profs || {})
-    } catch (e) {
-      setMsg(e.message || String(e))
-    }
-  }, [])
+      <table className="rcpt-metarow">
+        <tbody>
+          <tr>
+            <td>
+              <b>Order No:</b> {order.code}
+            </td>
+
+            <td>
+              <b>Date / Ngày:</b> {fdate(order.createdAt)}
+            </td>
+
+            <td>
+              <b>Status:</b> {STATUS_BI[order.status] || order.status}
+            </td>
+
+            <td>
+              <b>Employee / Nhân viên:</b> {order.employee || '—'}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+  )
+}
+
+// ====== NGƯỜI GỬI / NGƯỜI NHẬN ======
+
+function Parties({ order, isBank, senderAddr, recvAddr }) {
+  return (
+    <table className="rcpt-grid">
+
+      <colgroup>
+        <col style={{ width: '50%' }} />
+        <col style={{ width: '50%' }} />
+      </colgroup>
+
+      <thead>
+        <tr>
+          <th>SENDER (Người gửi)</th>
+          <th>RECIPIENT (Người nhận)</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr>
+          <td>
+            <Line
+              k="Full Name (Họ tên)"
+              v={`${order.sender.first} ${order.sender.last}`.trim()}
+            />
+
+            <Line
+              k="Address (Địa chỉ)"
+              v={senderAddr}
+            />
+
+            <Line
+              k="Phone (Điện thoại)"
+              v={order.sender.phone}
+            />
+
+            <Line
+              k="Amount to be transmitted (Số tiền gửi)"
+              v={`${fmt(order.tx.send)} USD`}
+            />
+
+            <Line
+              k="Transmission fee (Phí giao dịch)"
+              v={`${fmt(order.tx.fee)} USD`}
+            />
+
+            <Line
+              k="Transfer tax (Thuế)"
+              v={`${fmt(order.tx.tax)} USD`}
+            />
+
+            <Line
+              k="Total (Tổng cộng)"
+              v={`${fmt(order.tx.total)} USD`}
+            />
+
+            <Line
+              k="Receive amount (Số tiền nhận)"
+              v={`${fmt(order.tx.receive)} ${order.tx.cur}`}
+            />
+
+            <Line
+              k="Currency to be delivered (Giao tiền)"
+              v={order.tx.cur}
+            />
+          </td>
+
+          <td>
+            <Line
+              k="Full Name (Họ tên)"
+              v={`${order.ben.first} ${order.ben.last}`.trim()}
+            />
+
+            <Line
+              k="Phone (Điện thoại)"
+              v={order.ben.phone}
+            />
+
+            {isBank ? (
+              <>
+                <Line
+                  k="Bank (Ngân hàng)"
+                  v={order.bank.name}
+                />
+
+                <Line
+                  k="Account No. (Số tài khoản)"
+                  v={order.bank.account}
+                />
+
+                <Line
+                  k="Account holder (Chủ tài khoản)"
+                  v={order.bank.holder}
+                />
+              </>
+            ) : (
+              <Line
+                k="Payout address (Địa chỉ nhận tiền)"
+                v={recvAddr}
+              />
+            )}
+
+            <Line
+              k="Method of Payment (Thanh toán)"
+              v={order.tx.pay}
+            />
+
+            <Line
+              k="Delivery method (Hình thức nhận)"
+              v={order.ben.delivery}
+            />
+
+            <Line
+              k="Message (Lời nhắn)"
+              v={order.sender.msg}
+            />
+
+            <Line
+              k="Notes (Ghi chú)"
+              v={order.tx.memo}
+            />
+          </td>
+        </tr>
+      </tbody>
+
+    </table>
+  )
+}
+
+// ====== ĐIỀU KHOẢN GỬI HÀNG ======
+
+const CARGO_POLICY = [
+  {
+    n: '1. CLIENT RESPONSIBILITY',
+    t: "Client(s) must advise the company about the content's condition before it is packaged by the company in order to perform its services safely and efficiently. CLIENT(s) must provide the company with a receipt of any electronic or high valued ($100+) package. Client(s) must inform the recipient to check the package in the presence of an employee. The client must inform the company regarding any information about their contents in due time to enable the required services to be performed effectively.",
+    b: [],
+  },
+  {
+    n: '2. BN LOGISTICS & CARGO INC RESPONSIBILITY',
+    t: 'The company warrants that its services shall be performed in a professional manner and will abide by the Homeland Security rules and regulations. BN Logistics & Cargo INC reserves the right to refuse service under any circumstances.',
+    b: [
+      'Attending employees shall inspect the package when the company receives the package from either the client or a third party, which is associated with the client.',
+      'BN Logistics & Cargo INC reserves the right to inspect the package for any reason.',
+      'The company is NOT responsible for: (1) unlisted products or items, (2) perishable items (glass, ornaments, foods, etc.), (3) fake or real jewelry, or (4) lost or stolen items that are not listed upon delivery.',
+      'BN Logistics & Cargo INC offers insurance of 5% of the total gross receipts of claimed contents. The company strongly encourages its clients to purchase insurance for high valued items.',
+    ],
+  },
+  {
+    n: '3.',
+    t: 'BN Logistics & Cargo INC will only reimburse with the maximum $150.00 (included shipping fee) for lost or stolen packages. Only insured packages will be covered 100% of claimed receipts and shipping fees if the packages are lost or stolen only.',
+    b: [
+      'BN Logistics & Cargo INC is NOT reliable for any damages to items and insured packages that occur during transit.',
+    ],
+  },
+]
+
+// ====== MÃ VẠCH ======
+
+function Barcode({ value }) {
+  const ref = useRef(null)
 
   useEffect(() => {
-    load()
-  }, [load])
-
-  async function run(fn) {
-    setMsg(null)
-
-    try {
-      await fn()
-      await load()
-    } catch (e) {
-      setMsg(e.message || String(e))
+    if (ref.current && value) {
+      try {
+        JsBarcode(ref.current, value, {
+          format: 'CODE128',
+          displayValue: false,
+          height: 38,
+          width: 1.4,
+          margin: 0,
+        })
+      } catch {
+        /* ignore */
+      }
     }
+  }, [value])
+
+  return <svg ref={ref} className="crc-barcode" />
+}
+
+// ====== KIỂM TRA DỮ LIỆU SỐ ======
+
+function savedNumber(value) {
+  if (
+    value == null ||
+    (typeof value === 'string' && !value.trim())
+  ) {
+    return null
   }
 
-  function openEditName(userId, name) {
-    setNameError('')
-    setEditingUser(userId)
-    setEditingName(name || '')
+  if (
+    typeof value !== 'number' &&
+    typeof value !== 'string'
+  ) {
+    return null
   }
 
-  async function doResetPassword(m) {
-    const pw = window.prompt(
-      'Đặt mật khẩu tạm mới cho ' +
-      (m.email || m.user_id) +
-      ' (≥ 6 ký tự):'
+  const clean =
+    typeof value === 'string'
+      ? value.trim().replace(/,/g, '')
+      : value
+
+  const n = Number(clean)
+
+  return Number.isFinite(n) ? n : null
+}
+
+// ====== TÍNH CHI PHÍ VẬN CHUYỂN ======
+
+function cargoAmounts(c, items) {
+
+  const weight = savedNumber(c.weight)
+
+  const perLb = savedNumber(c.freightPerLb)
+
+  const legacyFreight = savedNumber(c.freight)
+
+  // Tiền cước = trọng lượng × giá cước/lb
+
+  const freight =
+    weight !== null && perLb !== null
+      ? weight * perLb
+      : legacyFreight
+
+  const rate =
+    perLb !== null
+      ? perLb
+      : (
+          freight !== null && weight > 0
+            ? freight / weight
+            : null
+        )
+
+  // Giá trị hàng kê khai tính riêng
+
+  const declared =
+    Array.isArray(c.items) &&
+    items.every(
+      it =>
+        savedNumber(it.qty) !== null &&
+        savedNumber(it.price) !== null
+    )
+      ? items.reduce(
+          (sum, it) =>
+            sum + num(it.qty) * num(it.price),
+          0
+        )
+      : null
+
+  const surcharge = savedNumber(c.surcharge)
+
+  const pct = savedNumber(c.insurancePct)
+
+  // Ưu tiên phí bảo hiểm thực tế đã lưu
+
+  const insurance =
+    savedNumber(c.insurance) ?? (
+      Number.isInteger(pct) &&
+      pct >= 1 &&
+      pct <= 100 &&
+      declared !== null
+        ? Math.round(
+            (declared * pct / 100 + Number.EPSILON) * 100
+          ) / 100
+        : null
     )
 
-    if (pw == null) return
+  // Tổng phí = cước + phụ phí + bảo hiểm
 
-    if (pw.length < 6) {
-      setMsg('Mật khẩu phải từ 6 ký tự')
-      return
-    }
+  const total =
+    freight !== null &&
+    surcharge !== null &&
+    insurance !== null
+      ? freight + surcharge + insurance
+      : null
 
-    setMsg(null)
+  return {
+    weight,
+    rate,
+    freight,
+    declared,
+    surcharge,
+    insurance,
+    pct,
+    total,
+  }
+}
 
-    try {
-      await adminResetMemberPassword(m.user_id, pw)
+// ====== BIÊN NHẬN GỬI HÀNG ======
 
-      setMsg(
-        'Đã đặt lại mật khẩu cho ' +
-        (m.email || m.user_id) +
-        '. Hãy đưa mật khẩu mới cho nhân viên.'
-      )
-    } catch (e) {
-      setMsg(e.message || String(e))
-    }
+function CargoReceipt({ order, senderAddr, recvAddr }) {
+
+  const c = order.cargo || {}
+
+  const items = Array.isArray(c.items)
+    ? c.items
+    : []
+
+  const {
+    weight,
+    rate,
+    freight,
+    declared,
+    surcharge,
+    insurance,
+    pct,
+    total,
+  } = cargoAmounts(c, items)
+
+  const descText =
+    items.length > 0
+      ? items
+          .map(it => `${it.qty} ${it.product || '—'}`)
+          .join(', ')
+      : c.desc || ''
+
+  const shipper =
+    `${order.sender.first} ${order.sender.last}`.trim()
+
+  const consignee =
+    `${order.ben.first} ${order.ben.last}`.trim()
+
+  const usd = (v) =>
+    v == null
+      ? 'Chưa có dữ liệu'
+      : '$' + fmt(v)
+
+  const show = (v) =>
+    v == null || String(v).trim() === ''
+      ? '—'
+      : v
+
+  const rateText =
+    rate == null
+      ? 'Chưa có dữ liệu'
+      : `${usd(rate)}/lb`
+
+  const freightLabel =
+    weight != null && rate != null
+      ? `Tiền cước (${weight} lbs × ${usd(rate)}/lb)`
+      : 'Tiền cước vận chuyển'
+
+  const insuranceLabel =
+    pct != null && pct > 0
+      ? `Phí bảo hiểm (${pct}%)`
+      : 'Phí bảo hiểm'
+
+  return (
+    <div className="crc">
+
+      {/* ===== HEADER CÔNG TY ===== */}
+
+      <div className="crc-head">
+
+        <div className="crc-co">
+
+          <div className="crc-co-name">
+            BN LOGISTICS &amp; CARGO INC
+          </div>
+
+          <div className="crc-co-addr">
+            15222 Whitestate St, Westminster, CA 92683
+            <br />
+            Tel: (626) 885-8259
+          </div>
+
+        </div>
+
+        <div className="crc-head-right">
+
+          <Barcode value={order.code} />
+
+          <div className="crc-code">
+            {order.code}
+          </div>
+
+          <div className="crc-date">
+            {fdate(order.createdAt)}
+          </div>
+
+          <div className="crc-emp">
+            Nhân viên nhận đơn: {order.employee || '—'}
+          </div>
+
+        </div>
+
+      </div>
+
+      <div className="crc-rows">
+
+        {/* ===== THÔNG TIN GỬI HÀNG ===== */}
+
+        <table className="crc-detail-table">
+
+          <colgroup>
+            <col style={{ width: '50%' }} />
+            <col style={{ width: '50%' }} />
+          </colgroup>
+
+          <thead>
+            <tr>
+              <th colSpan={2}>
+                THÔNG TIN GỬI HÀNG
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            <tr>
+              <td>
+                <b>Người gửi:</b> {show(shipper)}
+              </td>
+              <td>
+                <b>Số ĐT:</b> {show(order.sender.phone)}
+              </td>
+            </tr>
+
+            <tr>
+              <td colSpan={2}>
+                <b>Địa chỉ người gửi:</b> {show(senderAddr)}
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <b>Người nhận:</b> {show(consignee)}
+              </td>
+              <td>
+                <b>Số ĐT:</b> {show(order.ben.phone)}
+              </td>
+            </tr>
+
+            <tr>
+              <td colSpan={2}>
+                <b>Địa chỉ nhận hàng:</b> {show(recvAddr)}
+              </td>
+            </tr>
+
+            <tr>
+              <td colSpan={2}>
+                <b>Chi tiết hàng:</b> {show(descText)}
+              </td>
+            </tr>
+
+            <tr>
+              <td colSpan={2}>
+                <b>Mô tả hàng:</b> {show(c.desc)}
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <b>Loại dịch vụ:</b> {show(c.service)}
+              </td>
+
+              <td>
+                <b>Loại hàng:</b> {show(c.goodsType)}
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <b>Số kiện:</b> {show(c.pieces)}
+              </td>
+
+              <td>
+                <b>Box:</b> {show(c.box)}
+              </td>
+            </tr>
+
+            <tr>
+              <td colSpan={2}>
+                <b>Lý do gửi hàng:</b> {show(c.reason)}
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <b>Hình thức thanh toán:</b> {show(c.pay)}
+              </td>
+
+              <td>
+                <b>Trạng thái:</b>{' '}
+                {show(STATUS_BI[order.status] || order.status)}
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+        {/* ===== CHI TIẾT PHÍ VẬN CHUYỂN ===== */}
+
+        <table className="crc-fee-table">
+
+          <colgroup>
+            <col style={{ width: '64%' }} />
+            <col style={{ width: '36%' }} />
+          </colgroup>
+
+          <thead>
+            <tr>
+              <th colSpan={2}>
+                CHI TIẾT PHÍ VẬN CHUYỂN (USD)
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            <tr>
+              <td>Trọng lượng (lbs)</td>
+              <td>{show(weight)}</td>
+            </tr>
+
+            <tr>
+              <td>Giá cước/lb</td>
+              <td>{rateText}</td>
+            </tr>
+
+            <tr>
+              <td>{freightLabel}</td>
+              <td>{usd(freight)}</td>
+            </tr>
+
+            <tr>
+              <td>Phụ phí</td>
+              <td>{usd(surcharge)}</td>
+            </tr>
+
+            <tr>
+              <td>{insuranceLabel}</td>
+              <td>{usd(insurance)}</td>
+            </tr>
+
+            <tr>
+              <td>
+                <b>Tổng phí vận chuyển</b>
+              </td>
+
+              <td>
+                <b>{usd(total)}</b>
+              </td>
+            </tr>
+
+            <tr className="crc-fee-grand">
+              <td>TỔNG CƯỚC (USD)</td>
+              <td>{usd(total)}</td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+        {/* ===== KÊ KHAI HÀNG HÓA ===== */}
+
+        <table className="rcpt-decl rcpt-mt">
+
+          <colgroup>
+            <col style={{ width: '37%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '23%' }} />
+            <col style={{ width: '27%' }} />
+          </colgroup>
+
+          <thead>
+
+            <tr>
+              <th colSpan={4}>
+                KÊ KHAI HÀNG HÓA
+              </th>
+            </tr>
+
+            <tr>
+              <th>Sản phẩm</th>
+              <th className="c">SL</th>
+              <th className="r">Đơn giá</th>
+              <th className="r">Thành tiền</th>
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {items.length > 0 ? (
+              items.map((it, i) => (
+                <tr key={i}>
+
+                  <td>
+                    {show(it.product)}
+                  </td>
+
+                  <td className="c">
+                    {show(it.qty)}
+                  </td>
+
+                  <td className="r">
+                    {usd(savedNumber(it.price))}
+                  </td>
+
+                  <td className="r">
+                    {usd(
+                      savedNumber(it.qty) != null &&
+                      savedNumber(it.price) != null
+                        ? num(it.qty) * num(it.price)
+                        : null
+                    )}
+                  </td>
+
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={4}>
+                  Chưa có sản phẩm kê khai
+                </td>
+              </tr>
+            )}
+
+          </tbody>
+
+          <tfoot>
+            <tr>
+              <td colSpan={3}>
+                <b>Tổng giá trị hàng kê khai</b>
+                <br />
+                <small>Không cộng vào phí vận chuyển</small>
+              </td>
+
+              <td className="r">
+                <b>{usd(declared)}</b>
+              </td>
+            </tr>
+          </tfoot>
+
+        </table>
+
+        {/* ===== TIN NHẮN NGƯỜI NHẬN ===== */}
+
+        {c.allowMsg && (c.msg || '').trim() ? (
+          <div className="crc-msg">
+            <b>Tin nhắn cho người nhận:</b> {c.msg}
+          </div>
+        ) : null}
+
+        {/* ===== CHỮ KÝ ===== */}
+
+        <table className="rcpt-signs crc-signs">
+          <tbody>
+            <tr>
+
+              <td>
+                <div className="rcpt-sigline" />
+                Chữ ký khách hàng
+              </td>
+
+              <td>
+                <div className="rcpt-sigline" />
+                Chữ ký nhân viên
+              </td>
+
+            </tr>
+          </tbody>
+        </table>
+
+      </div>
+
+      {/* ===== LƯU Ý ===== */}
+
+      <div className="crc-note">
+        LƯU Ý: KHÔNG THANH TOÁN BẤT KỲ PHÍ NÀO KHI NHẬN HÀNG
+      </div>
+
+      <div className="crc-note-sub">
+        Cảm ơn quý khách đã sử dụng dịch vụ của BN Logistics &amp; Cargo INC. Mọi ý kiến đóng góp xin liên hệ (626) 885-8259 hoặc kiểm tra tình trạng thùng hàng qua web bnlogistics.us.
+      </div>
+
+      {/* ===== POLICY ===== */}
+
+      <div className="crc-policy-ttl">
+        POLICY
+      </div>
+
+      {CARGO_POLICY.map((p, i) => (
+        <div className="crc-policy" key={i}>
+
+          <b>
+            {p.n}{p.n.endsWith('.') ? '' : ':'}
+          </b>{' '}
+
+          {p.t}
+
+          {p.b.map((bl, j) => (
+            <div className="crc-bullet" key={j}>
+              • {bl}
+            </div>
+          ))}
+
+        </div>
+      ))}
+
+      <div className="crc-cert">
+        “I certify that this cargo does not contain unauthorized explosives, incendiaries, or other destructive substances or items. I am aware that this endorsement and original signature and other shipping documents will be retained on file for a minimum of 30 calendar days.”
+      </div>
+
+    </div>
+  )
+}
+
+// ====== CHỮ KÝ RECEIPT GỬI TIỀN ======
+
+function Signs() {
+  return (
+    <table className="rcpt-signs">
+      <tbody>
+        <tr>
+
+          <td>
+            <div className="rcpt-sigline" />
+            Sender's Signature (Chữ ký người gửi)
+          </td>
+
+          <td>
+            <div className="rcpt-sigline" />
+            Received By (Nhận bởi)
+          </td>
+
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+// ====== RECEIPT MAIN ======
+
+export default function Receipt() {
+
+  const { id } = useParams()
+
+  const navigate = useNavigate()
+
+  const { t } = useTranslation()
+
+  const [order, setOrder] = useState(null)
+
+  const [err, setErr] = useState(null)
+
+  useEffect(() => {
+    fetchOrder(id)
+      .then(setOrder)
+      .catch(e => setErr(e.message || String(e)))
+  }, [id])
+
+  if (err) {
+    return (
+      <div className="banner err">
+        {err}
+      </div>
+    )
   }
 
-  async function doCreate() {
-    setMsg(null)
-
-    // Chỉ Super Admin được tạo tài khoản
-    if (!canCreateMember) {
-      setMsg('Chỉ Super Admin mới được tạo tài khoản nhân viên')
-      return
-    }
-
-    if (!email.trim()) {
-      setMsg('Bắt buộc nhập username hoặc email nhân viên')
-      return
-    }
-
-    if (!fullName.trim()) {
-      setMsg('Bắt buộc nhập tên nhân viên')
-      return
-    }
-
-    if (password.length < 6) {
-      setMsg('Mật khẩu khởi tạo phải từ 6 ký tự')
-      return
-    }
-
-    setCreating(true)
-
-    try {
-      await adminCreateMember({
-        identifier: email.trim(),
-        fullName: fullName.trim(),
-        password,
-        role: inviteRole,
-        perms: invitePerms,
-      })
-
-      setEmail('')
-      setFullName('')
-      setPassword('')
-      setInviteRole('staff')
-      setInvitePerms({ ...DEFAULT_PERMS })
-
-      setMsg(t('company.created'))
-
-      await load()
-    } catch (e) {
-      setMsg(e.message || String(e))
-    } finally {
-      setCreating(false)
-    }
+  if (!order) {
+    return (
+      <div className="empty">
+        {t('common.loading')}
+      </div>
+    )
   }
 
-  async function doSaveName() {
-    const newName = editingName.trim()
-    const targetId = editingUser
+  const isBank =
+    (order.ben.delivery || '').includes('Chuyển khoản')
 
-    if (!newName) {
-      setNameError('Tên nhân viên không được để trống')
-      return
-    }
+  const isCargo =
+    order.orderType === 'cargo'
 
-    if (!targetId) {
-      setNameError('Không tìm thấy nhân viên')
-      return
-    }
+  const senderAddr = [
+    order.sender.addr,
+    order.sender.city,
+    order.sender.state,
+    order.sender.zip,
+    order.sender.country,
+  ]
+    .filter(Boolean)
+    .join(', ')
 
-    setSavingName(true)
-    setNameError('')
-    setMsg(null)
+  const recvAddr =
+    order.ben.payoutAddr ||
+    [
+      order.ben.addr,
+      order.ben.city,
+      order.ben.state || order.ben.province,
+      order.ben.zip,
+      order.ben.country,
+    ]
+      .filter(Boolean)
+      .join(', ')
 
-    try {
-      await updateMemberName(
-        targetId,
-        newName,
-        newName
-      )
-
-      setProfiles((previous) => ({
-        ...previous,
-        [targetId]: {
-          ...(previous[targetId] || {}),
-          user_id: targetId,
-          full_name: newName,
-          display_name: newName,
-        },
-      }))
-
-      if (targetId === myId) {
-        await refreshMembership()
-      }
-
-      await load()
-
-      setEditingUser(null)
-      setEditingName('')
-      setMsg('✓ Cập nhật tên nhân viên thành công')
-    } catch (e) {
-      setNameError(e.message || String(e))
-    } finally {
-      setSavingName(false)
-    }
+  const parts = {
+    order,
+    isBank,
+    senderAddr,
+    recvAddr,
   }
 
-  async function handleClear() {
-    if (!confirm(t('company.confirmClear'))) return
+  // ====== NÚT CHỨC NĂNG ======
 
-    try {
-      await clearAll()
-      alert(t('company.cleared'))
-    } catch (e) {
-      alert(e.message || String(e))
-    }
+  const actions = (
+    <div className="receipt-actions no-print">
+
+      <button
+        className="btn btn-ghost"
+        onClick={() => navigate('/search-orders')}
+      >
+        {t('receipt.finish')}
+      </button>
+
+      <button
+        className="btn btn-ghost"
+        onClick={() => navigate('/create')}
+      >
+        {t('receipt.newOrder')}
+      </button>
+
+      <button
+        className="btn btn-primary"
+        onClick={() => downloadReceiptPdf({ order })}
+      >
+        Tải / In PDF (1 trang Letter)
+      </button>
+
+      <button
+        className="btn btn-ghost"
+        onClick={() => window.print()}
+        title="Có thể bị tràn 2 trang trên một số trình duyệt"
+      >
+        In bằng trình duyệt
+      </button>
+
+    </div>
+  )
+
+  // ====== RECEIPT GỬI HÀNG ======
+
+  if (isCargo) {
+    return (
+      <>
+        <style>{RECEIPT_WRAP_CSS}</style>
+
+        {actions}
+
+        <div className="rcpt-scroll">
+
+          <div
+            className="rcpt-page"
+            id="receipt-sheet"
+          >
+
+            <CargoReceipt
+              order={order}
+              senderAddr={senderAddr}
+              recvAddr={recvAddr}
+            />
+
+          </div>
+
+        </div>
+      </>
+    )
   }
 
-  const myName =
-    profiles[myId]?.display_name ||
-    profiles[myId]?.full_name ||
-    displayName ||
-    ''
+  // ====== RECEIPT GỬI TIỀN ======
 
   return (
     <>
-      <div className="viewtitle">
-        {t('company.title')}
-      </div>
+      <style>{RECEIPT_WRAP_CSS}</style>
 
-      <div className="viewsub">
-        {t('company.subtitle')}
-      </div>
+      {actions}
 
-      {msg && (
-        <div className="banner warn">
-          {msg}
-        </div>
-      )}
+      <div className="rcpt-scroll">
 
-      <div className="panel">
-        <div className="phead">
-          {company?.name}
-        </div>
+        <div
+          className="rcpt-page"
+          id="receipt-sheet"
+        >
 
-        <div className="pbody">
-          <div style={{
-            fontSize: 13,
-            color: 'var(--muted)',
-            marginBottom: 12,
-          }}>
-            {t('company.yourRole')}:{' '}
+          {/* ===== BẢN CHÍNH ===== */}
 
-            <strong style={{
-              color: isSuperAdmin
-                ? 'var(--out,#c0392b)'
-                : 'var(--ink)',
-            }}>
-              {isSuperAdmin
-                ? 'SUPER ADMIN'
-                : role}
-            </strong>
-          </div>
+          <Header
+            order={order}
+            title="CUSTOMER RECEIPT"
+          />
 
-          {isAdmin && (
-            <div style={{
-              fontSize: 13,
-              color: 'var(--muted)',
-            }}>
-              Tên của bạn:{' '}
+          <Parties {...parts} />
 
-              <strong style={{ color: 'var(--ink)' }}>
-                {myName || 'Chưa cập nhật'}
-              </strong>
+          <Signs />
 
-              <button
-                className="mini"
-                style={{ marginLeft: 8 }}
-                onClick={() => openEditName(myId, myName)}
-              >
-                ✏️ Sửa
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+          {/* ===== ĐIỀU KHOẢN ===== */}
 
-      {/* Chỉ Super Admin nhìn thấy phần tạo tài khoản */}
-      {canCreateMember && (
-        <div className="panel">
-          <div className="phead">
-            {t('company.createMember')}
-          </div>
+          <div className="rcpt-legal">
 
-          <div className="pbody">
-            <div className="grid">
-              <div className="field tight">
-                <label>
-                  Username hoặc email nhân viên
-                </label>
+            {LEGAL.map((s, i) => (
+              <div className="rcpt-legal-sec" key={i}>
 
-                <input
-                  type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="username hoặc staff@email.com"
-                  autoComplete="off"
-                />
-              </div>
+                <div className="rcpt-legal-ttl">
+                  {s.en} / {s.vi}
+                </div>
 
-              <div className="field tight">
-                <label>
-                  Tên nhân viên <span className="r">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nguyễn Văn A"
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-
-            <div
-              className="field tight"
-              style={{ marginTop: 12 }}
-            >
-              <label>Mật khẩu khởi tạo</label>
-
-              <input
-                type="text"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="≥ 6 ký tự"
-                autoComplete="new-password"
-              />
-            </div>
-
-            <div
-              className="field tight"
-              style={{ marginTop: 12 }}
-            >
-              <label>{t('company.role')}</label>
-
-              <select
-                value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value)}
-              >
-                <option value="staff">
-                  {t('company.staff')}
-                </option>
-
-                <option value="admin">
-                  {t('company.admin')}
-                </option>
-              </select>
-            </div>
-
-            <div style={{ marginTop: 12 }}>
-              <label style={{
-                fontSize: 12,
-                fontWeight: 600,
-              }}>
-                {t('company.permissions')}
-              </label>
-
-              <div className="perm-grid">
-                {PERM_KEYS.map((k) => (
-                  <label key={k} className="perm-chk">
-                    <input
-                      type="checkbox"
-                      checked={!!invitePerms[k]}
-                      onChange={(e) =>
-                        setInvitePerms((p) => ({
-                          ...p,
-                          [k]: e.target.checked,
-                        }))
-                      }
-                    />
-
-                    {t('perm.' + k)}
-                  </label>
+                {s.paras.map((p, j) => (
+                  <div
+                    className={
+                      p.en
+                        ? 'rcpt-legal-en'
+                        : 'rcpt-legal-vi'
+                    }
+                    key={j}
+                  >
+                    {p.text}
+                  </div>
                 ))}
+
               </div>
-            </div>
+            ))}
 
-            <button
-              className="searchbtn"
-              style={{ marginTop: 14 }}
-              onClick={doCreate}
-              disabled={creating}
-            >
-              {creating
-                ? 'Đang tạo tài khoản...'
-                : t('company.createAccount')}
-            </button>
-
-            <p style={{
-              fontSize: 12,
-              color: 'var(--muted)',
-              marginTop: 8,
-            }}>
-              Nhập username hoặc email. Super Admin tự
-              cung cấp mật khẩu cho nhân viên.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Danh sách thành viên */}
-      <div className="panel">
-        <div className="phead">
-          {t('company.members')}
-        </div>
-
-        <div className="pbody">
-          <div style={{
-            width: '100%',
-            overflowX: 'auto',
-          }}>
-            <table style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: 13,
-            }}>
-              <thead>
-                <tr style={{
-                  borderBottom: '2px solid #ddd',
-                  background: 'var(--bg-soft,#f9f9f9)',
-                }}>
-                  <th style={{ padding: 8, textAlign: 'left' }}>
-                    STT
-                  </th>
-
-                  <th style={{ padding: 8, textAlign: 'left' }}>
-                    Tên nhân viên
-                  </th>
-
-                  <th style={{ padding: 8, textAlign: 'left' }}>
-                    Username/Email
-                  </th>
-
-                  <th style={{ padding: 8, textAlign: 'left' }}>
-                    Vai trò
-                  </th>
-
-                  <th style={{ padding: 8, textAlign: 'left' }}>
-                    Trạng thái
-                  </th>
-
-                  {isAdmin && (
-                    <th style={{ padding: 8 }}>
-                      Thao tác
-                    </th>
-                  )}
-                </tr>
-              </thead>
-
-              <tbody>
-                {members.map((m, idx) => {
-                  const self = m.user_id === myId
-                  const profile = profiles[m.user_id] || {}
-
-                  const memberIsSuperAdmin =
-                    profile.is_super_admin === true ||
-                    (self && isSuperAdmin === true)
-
-                  const employeeName =
-                    profile.display_name ||
-                    profile.full_name ||
-                    (self ? displayName : '') ||
-                    'Chưa cập nhật tên'
-
-                  const usernameOrEmail =
-                    profile.username
-                      ? `@${profile.username}`
-                      : profile.email || '—'
-
-                  const canManage =
-                    isAdmin &&
-                    !self &&
-                    (!memberIsSuperAdmin || isSuperAdmin)
-
-                  return (
-                    <tr key={m.id} style={{
-                      borderBottom: '1px solid #eee',
-                      background: self
-                        ? 'var(--bg-soft,#f9f9f9)'
-                        : 'transparent',
-                    }}>
-                      <td style={{ padding: 8 }}>
-                        <strong>{idx + 1}</strong>
-                      </td>
-
-                      <td style={{ padding: 8 }}>
-                        <strong style={{
-                          color: 'var(--ink)',
-                        }}>
-                          {employeeName}
-                        </strong>
-
-                        {!m.active && (
-                          <span style={{
-                            color: '#c0392b',
-                            fontSize: 11,
-                          }}>
-                            {' '}(Bị khóa)
-                          </span>
-                        )}
-                      </td>
-
-                      <td style={{
-                        padding: 8,
-                        color: 'var(--muted)',
-                        overflowWrap: 'anywhere',
-                      }}>
-                        {usernameOrEmail}
-                      </td>
-
-                      <td style={{ padding: 8 }}>
-                        <strong style={{
-                          fontSize: 12,
-                          color: memberIsSuperAdmin
-                            ? '#c0392b'
-                            : m.role === 'admin'
-                              ? '#3498db'
-                              : 'var(--muted)',
-                        }}>
-                          {memberIsSuperAdmin
-                            ? 'SUPER ADMIN'
-                            : m.role === 'admin'
-                              ? 'Admin'
-                              : 'Nhân viên'}
-                        </strong>
-                      </td>
-
-                      <td style={{ padding: 8 }}>
-                        <span style={{
-                          fontSize: 11,
-                          color: m.active
-                            ? 'green'
-                            : '#c0392b',
-                        }}>
-                          {m.active
-                            ? '✓ Hoạt động'
-                            : '✗ Khóa'}
-                        </span>
-                      </td>
-
-                      {isAdmin && (
-                        <td style={{ padding: 8 }}>
-                          {canManage ? (
-                            <div style={{
-                              display: 'flex',
-                              gap: 4,
-                              flexWrap: 'wrap',
-                            }}>
-                              <button
-                                className="mini"
-                                title="Chỉnh sửa tên"
-                                onClick={() =>
-                                  openEditName(
-                                    m.user_id,
-                                    profile.display_name ||
-                                    profile.full_name ||
-                                    ''
-                                  )
-                                }
-                              >
-                                ✏️
-                              </button>
-
-                              <button
-                                className="mini"
-                                title={m.active ? 'Khóa' : 'Mở khóa'}
-                                onClick={() =>
-                                  run(() =>
-                                    setMemberActive(
-                                      m.user_id,
-                                      !m.active
-                                    )
-                                  )
-                                }
-                              >
-                                {m.active ? '🔒' : '🔓'}
-                              </button>
-
-                              <button
-                                className="mini"
-                                title="Đặt lại mật khẩu"
-                                onClick={() => doResetPassword(m)}
-                              >
-                                🔑
-                              </button>
-
-                              <button
-                                className="mini del"
-                                title="Xóa"
-                                onClick={() => {
-                                  if (confirm('Xóa ' + employeeName + '?')) {
-                                    run(() =>
-                                      removeMember(m.user_id)
-                                    )
-                                  }
-                                }}
-                              >
-                                🗑️
-                              </button>
-                            </div>
-                          ) : (
-                            <span style={{
-                              fontSize: 11,
-                              color: 'var(--muted)',
-                            }}>
-                              {self ? '(Bạn)' : '—'}
-                            </span>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
           </div>
 
-          {/* Cấp quyền nhân viên */}
-          {isAdmin &&
-            members.some(
-              (m) => m.role !== 'admin' && m.user_id !== myId
-            ) && (
-              <div style={{
-                marginTop: 20,
-                paddingTop: 20,
-                borderTop: '1px solid #ddd',
-              }}>
-                <p style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  marginBottom: 12,
-                }}>
-                  ⚙️ Cấp quyền cho Nhân viên:
-                </p>
+          {/* ===== BẢN SAO ===== */}
 
-                {members.map((m) => {
-                  if (
-                    m.role === 'admin' ||
-                    m.user_id === myId ||
-                    profiles[m.user_id]?.is_super_admin === true
-                  ) {
-                    return null
-                  }
+          <div className="rcpt-copydiv">
+            COPY / BẢN SAO
+          </div>
 
-                  const profile = profiles[m.user_id] || {}
+          <table className="rcpt-copymeta">
+            <tbody>
+              <tr>
 
-                  const employeeName =
-                    profile.display_name ||
-                    profile.full_name ||
-                    'Chưa cập nhật tên'
+                <td>
+                  <b>Order No:</b> {order.code}
+                </td>
 
-                  return (
-                    <div key={m.id} style={{
-                      marginBottom: 12,
-                      paddingBottom: 12,
-                      borderBottom: '1px solid #eee',
-                    }}>
-                      <label style={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        display: 'block',
-                        marginBottom: 8,
-                      }}>
-                        {employeeName}
-                      </label>
+                <td>
+                  <b>Date / Ngày:</b> {fdate(order.createdAt)}
+                </td>
 
-                      <div className="perm-grid">
-                        {PERM_KEYS.map((k) => (
-                          <label key={k} className="perm-chk">
-                            <input
-                              type="checkbox"
-                              checked={!!m.perms?.[k]}
-                              onChange={(e) => {
-                                const checked = e.target.checked
+                <td>
+                  <b>Employee / Nhân viên:</b> {order.employee || '—'}
+                </td>
 
-                                run(() =>
-                                  setMemberPermissions(
-                                    m.user_id,
-                                    { [k]: checked }
-                                  )
-                                )
-                              }}
-                            />
+              </tr>
+            </tbody>
+          </table>
 
-                            {t('perm.' + k)}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+          <Parties {...parts} />
+
+          <Signs />
+
         </div>
+
       </div>
-
-      {/* Quản lý dữ liệu */}
-      <div className="panel">
-        <div className="phead">
-          {t('company.data')}
-        </div>
-
-        <div className="pbody">
-          <p style={{
-            fontSize: 13,
-            color: 'var(--muted)',
-            marginBottom: 14,
-          }}>
-            {t('company.dataNote')}
-          </p>
-
-          <div className="btn-row">
-            <button
-              className="btn btn-ghost"
-              onClick={() => exportOrders(orders)}
-            >
-              {t('company.exportAll')}
-            </button>
-
-            {isAdmin && (
-              <button
-                className="btn btn-ghost"
-                style={{ color: 'var(--out)' }}
-                onClick={handleClear}
-              >
-                {t('company.clearAll')}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Chỉnh sửa tên nhân viên */}
-      {editingUser && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-        }}>
-          <div style={{
-            background: 'var(--bg,#fff)',
-            color: 'var(--ink,#111)',
-            padding: 20,
-            borderRadius: 12,
-            maxWidth: 400,
-            width: '90%',
-            boxSizing: 'border-box',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-          }}>
-            <h3 style={{
-              marginTop: 0,
-              marginBottom: 16,
-            }}>
-              Chỉnh sửa tên nhân viên
-            </h3>
-
-            {nameError && (
-              <div style={{
-                color: '#c0392b',
-                marginBottom: 12,
-                fontSize: 13,
-              }}>
-                {nameError}
-              </div>
-            )}
-
-            <div className="field" style={{
-              marginBottom: 12,
-            }}>
-              <label>Tên nhân viên</label>
-
-              <input
-                type="text"
-                value={editingName}
-                onChange={(e) =>
-                  setEditingName(e.target.value)
-                }
-                placeholder="Nhập tên nhân viên"
-                autoFocus
-              />
-            </div>
-
-            <div style={{
-              display: 'flex',
-              gap: 8,
-              justifyContent: 'flex-end',
-            }}>
-              <button
-                className="btn btn-ghost"
-                disabled={savingName}
-                onClick={() => {
-                  setEditingUser(null)
-                  setEditingName('')
-                  setNameError('')
-                }}
-              >
-                Hủy
-              </button>
-
-              <button
-                className="searchbtn"
-                disabled={savingName}
-                onClick={doSaveName}
-              >
-                {savingName ? 'Đang lưu...' : 'Lưu'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   )
 }
