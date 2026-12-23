@@ -9,6 +9,10 @@ import PayoutAddress from '../components/PayoutAddress'
 import CurrencyInput from '../components/CurrencyInput'
 import { VN_BANKS } from '../lib/banks'
 
+// BN LOGISTICS & CARGO INC
+// CREATE ORDER - DEFAULT VALUES FIX
+// KEEP DRAFT - NEW BOX - CASH - 1% INSURANCE
+
 const NHOM_HANG = [
   'Thực phẩm khô',
   'Quần áo',
@@ -85,16 +89,16 @@ const EMPTY = {
     freightPerLb: '0.00',
     goodsValue: '0.00',
 
-    // ===== MẶC ĐỊNH BOX NEW =====
+    // MẶC ĐỊNH NEW
     box: 'New',
 
     surcharge: '0.00',
     insurance: '0.00',
 
-    // ===== MẶC ĐỊNH BẢO HIỂM 1% =====
+    // MẶC ĐỊNH 1%
     insurancePct: '1',
 
-    // ===== MẶC ĐỊNH TIỀN MẶT =====
+    // MẶC ĐỊNH TIỀN MẶT
     pay: 'Tiền mặt',
 
     items: [],
@@ -106,12 +110,16 @@ const EMPTY = {
   status: 'pending',
 }
 
-// ===== KHÔI PHỤC BẢN NHÁP =====
+// =====================================
+// KHÔI PHỤC BẢN NHÁP - FIX DEFAULT
+// =====================================
 
 function loadDraft(key) {
+
   if (!key) return EMPTY
 
   try {
+
     const raw = sessionStorage.getItem(key)
 
     if (!raw) return EMPTY
@@ -122,7 +130,10 @@ function loadDraft(key) {
       return EMPTY
     }
 
+    const oldCargo = draft.cargo || {}
+
     return {
+
       ...EMPTY,
       ...draft,
 
@@ -147,24 +158,55 @@ function loadDraft(key) {
       },
 
       cargo: {
-        ...EMPTY.cargo,
-        ...draft.cargo,
 
-        items: Array.isArray(draft.cargo?.items)
-          ? draft.cargo.items
+        ...EMPTY.cargo,
+        ...oldCargo,
+
+        // ===== KHÔNG ĐỂ BẢN NHÁP GHI ĐÈ BOX =====
+
+        box:
+          oldCargo.box === 'New' ||
+          oldCargo.box === 'Used'
+            ? oldCargo.box
+            : 'New',
+
+        // ===== MẶC ĐỊNH TIỀN MẶT =====
+
+        pay:
+          oldCargo.pay ||
+          'Tiền mặt',
+
+        // ===== BẢO HIỂM 1% =====
+        // Giữ nguyên chế độ nhập phí thủ công.
+
+        insurancePct:
+          oldCargo.insurancePct ??
+          '1',
+
+        // ===== GIỮ NGUYÊN KÊ KHAI =====
+
+        items: Array.isArray(oldCargo.items)
+          ? oldCargo.items
           : [],
+
       },
+
     }
 
   } catch (error) {
+
     console.error('Load draft:', error)
+
     return EMPTY
+
   }
+
 }
 
 // ===== XÓA BẢN NHÁP =====
 
 function clearDraft(key) {
+
   if (!key) return
 
   try {
@@ -172,22 +214,27 @@ function clearDraft(key) {
   } catch (error) {
     console.error('Clear draft:', error)
   }
+
 }
 
 // ===== PHÂN BIỆT TÀI KHOẢN =====
 
 export default function CreateOrder() {
+
   const { id } = useParams()
   const { user } = useAuth()
 
   return (
+
     <CreateOrderForm
       key={JSON.stringify([
         user?.id ?? null,
         id ?? null,
       ])}
     />
+
   )
+
 }
 
 // ===== FORM CHÍNH =====
@@ -212,8 +259,6 @@ function CreateOrderForm() {
   const me = (displayName || '').trim()
   const myUserId = user?.id || null
   const editing = Boolean(id)
-
-  // ===== BẢN NHÁP RIÊNG CHO NHÂN VIÊN =====
 
   const draftKey = myUserId
     ? `bn-order-draft-${myUserId}`
@@ -252,7 +297,7 @@ function CreateOrderForm() {
 
   }, [form, editing, draftKey])
 
-  // ===== TỰ ĐỘNG TÊN NHÂN VIÊN =====
+  // ===== TÊN NHÂN VIÊN =====
 
   useEffect(() => {
 
@@ -345,9 +390,11 @@ function CreateOrderForm() {
       })
 
       if (out.length >= 6) break
+
     }
 
     return out
+
   }
 
   useEffect(() => {
@@ -408,6 +455,8 @@ function CreateOrderForm() {
     form.ben.last,
   ])
 
+  // ===== CHỌN KHÁCH HÀNG CŨ =====
+
   function pickPair(order) {
 
     if (!order) return
@@ -461,13 +510,13 @@ function CreateOrderForm() {
 
     setSSug([])
     setSOpen(false)
-
     setRSug([])
     setROpen(false)
+
   }
 
   // ===== SỬA ĐƠN HÀNG CŨ =====
-  // Không áp dụng mặc định mới vào đơn cũ.
+  // Không áp dụng giá trị mặc định mới.
 
   const loadedEditRef = useRef(false)
 
@@ -494,15 +543,12 @@ function CreateOrderForm() {
 
       cargo: {
         ...EMPTY.cargo,
-
-        // Giữ nguyên dữ liệu của đơn hàng cũ.
         service: '',
         goodsType: '',
         reason: '',
         box: '',
         insurancePct: '',
         pay: '',
-
         ...(r.cargo || {}),
       },
 
@@ -569,7 +615,6 @@ function CreateOrderForm() {
   const addCargoItem = () =>
     setCargoItems([
       ...cargoItems,
-
       {
         product: '',
         qty: '1',
@@ -597,7 +642,7 @@ function CreateOrderForm() {
     0
   )
 
-  // ===== TÍNH PHÍ BẢO HIỂM =====
+  // ===== TÍNH BẢO HIỂM =====
 
   const insurancePct =
     Number(form.cargo.insurancePct || 0)
@@ -616,10 +661,9 @@ function CreateOrderForm() {
             Number.EPSILON
           ) * 100
         ) / 100
-
       : num(form.cargo.insurance)
 
-  // ===== TỔNG CƯỚC VẬN CHUYỂN =====
+  // ===== TÍNH TỔNG CƯỚC =====
 
   const cargoFreight =
     num(form.cargo.weight) *
@@ -631,6 +675,8 @@ function CreateOrderForm() {
     cargoInsurance
 
   const cargoTotalCost = cargoTotalFee
+
+  // ===== BẢO HIỂM THỦ CÔNG =====
 
   const setInsuranceManual = (v) =>
     setForm((f) => ({
@@ -653,7 +699,6 @@ function CreateOrderForm() {
       cargo: {
         ...f.cargo,
         insurancePct: v,
-
         insurance:
           v === ''
             ? cargoInsurance.toFixed(2)
@@ -677,7 +722,7 @@ function CreateOrderForm() {
   const isVnd =
     form.tx.cur === 'VND'
 
-  // ===== TÍNH PHÍ GỬI TIỀN =====
+  // ===== PHÍ GỬI TIỀN =====
 
   const computed = useMemo(() => {
 
@@ -856,6 +901,7 @@ function CreateOrderForm() {
       setBusy(false)
 
     }
+
   }
 
   const msgLeft =
@@ -898,26 +944,16 @@ function CreateOrderForm() {
                 type="tel"
                 value={form.sender.phone}
                 autoComplete="off"
-
                 onChange={(e) =>
                   set('sender', 'phone', e.target.value)
                 }
-
                 onFocus={() => {
                   sFocusRef.current = true
-
-                  if (sSug.length) {
-                    setSOpen(true)
-                  }
+                  if (sSug.length) setSOpen(true)
                 }}
-
                 onBlur={() => {
                   sFocusRef.current = false
-
-                  setTimeout(
-                    () => setSOpen(false),
-                    150
-                  )
+                  setTimeout(() => setSOpen(false), 150)
                 }}
               />
 
@@ -930,7 +966,6 @@ function CreateOrderForm() {
                     <li
                       key={i}
                       className="ac-item"
-
                       onMouseDown={(e) => {
                         e.preventDefault()
                         pickPair(s.order)
@@ -1013,9 +1048,7 @@ function CreateOrderForm() {
 
             <div className="field tight">
 
-              <label>
-                {t('order.middleName')}
-              </label>
+              <label>{t('order.middleName')}</label>
 
               <input
                 value={form.sender.middle}
@@ -1043,9 +1076,7 @@ function CreateOrderForm() {
             style={{ marginTop: 12 }}
           >
 
-            <label>
-              {t('order.message')}
-            </label>
+            <label>{t('order.message')}</label>
 
             <textarea
               maxLength={75}
@@ -1066,9 +1097,7 @@ function CreateOrderForm() {
             style={{ marginTop: 12 }}
           >
 
-            <label>
-              {t('order.senderNote')}
-            </label>
+            <label>{t('order.senderNote')}</label>
 
             <textarea
               value={form.sender.note}
@@ -1108,30 +1137,16 @@ function CreateOrderForm() {
                   type="tel"
                   value={form.ben.phone}
                   autoComplete="off"
-
                   onChange={(e) =>
                     set('ben', 'phone', e.target.value)
                   }
-
                   onFocus={() => {
-
                     rFocusRef.current = true
-
-                    if (rSug.length) {
-                      setROpen(true)
-                    }
-
+                    if (rSug.length) setROpen(true)
                   }}
-
                   onBlur={() => {
-
                     rFocusRef.current = false
-
-                    setTimeout(
-                      () => setROpen(false),
-                      150
-                    )
-
+                    setTimeout(() => setROpen(false), 150)
                   }}
                 />
 
@@ -1144,7 +1159,6 @@ function CreateOrderForm() {
                       <li
                         key={i}
                         className="ac-item"
-
                         onMouseDown={(e) => {
                           e.preventDefault()
                           pickPair(s.order)
@@ -1193,9 +1207,7 @@ function CreateOrderForm() {
 
             <div className="field">
 
-              <label>
-                {t('order.otherPhone')}
-              </label>
+              <label>{t('order.otherPhone')}</label>
 
               <input
                 type="tel"
@@ -1269,12 +1281,10 @@ function CreateOrderForm() {
 
               <button
                 type="button"
-
                 className={
                   'seg-btn' +
                   (form.orderType === 'money' ? ' on' : '')
                 }
-
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
@@ -1287,12 +1297,10 @@ function CreateOrderForm() {
 
               <button
                 type="button"
-
                 className={
                   'seg-btn' +
                   (form.orderType === 'cargo' ? ' on' : '')
                 }
-
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
@@ -1314,9 +1322,7 @@ function CreateOrderForm() {
               style={{ marginTop: 12 }}
             >
 
-              <label>
-                {t('order.deliveryMethod')}
-              </label>
+              <label>{t('order.deliveryMethod')}</label>
 
               <select
                 value={form.ben.delivery}
@@ -1324,10 +1330,8 @@ function CreateOrderForm() {
                   set('ben', 'delivery', e.target.value)
                 }
               >
-
                 <option>{CASH_METHOD}</option>
                 <option>{BANK_METHOD}</option>
-
               </select>
 
             </div>
@@ -1341,9 +1345,7 @@ function CreateOrderForm() {
               style={{ marginTop: 12 }}
             >
 
-              <label>
-                {t('order.payoutAddress')}
-              </label>
+              <label>{t('order.payoutAddress')}</label>
 
               <PayoutAddress
                 value={form.ben.payoutAddr}
@@ -1375,9 +1377,7 @@ function CreateOrderForm() {
 
             <div className="field">
 
-              <label>
-                {t('order.bankName')}
-              </label>
+              <label>{t('order.bankName')}</label>
 
               <input
                 list="vn-bank-list"
@@ -1390,11 +1390,9 @@ function CreateOrderForm() {
               />
 
               <datalist id="vn-bank-list">
-
                 {VN_BANKS.map((b) => (
                   <option key={b} value={b} />
                 ))}
-
               </datalist>
 
             </div>
@@ -1403,9 +1401,7 @@ function CreateOrderForm() {
 
               <div className="field tight">
 
-                <label>
-                  {t('order.accountNumber')}
-                </label>
+                <label>{t('order.accountNumber')}</label>
 
                 <input
                   inputMode="numeric"
@@ -1419,9 +1415,7 @@ function CreateOrderForm() {
 
               <div className="field tight">
 
-                <label>
-                  {t('order.accountHolder')}
-                </label>
+                <label>{t('order.accountHolder')}</label>
 
                 <input
                   value={form.bank.holder}
@@ -1439,9 +1433,7 @@ function CreateOrderForm() {
               style={{ marginTop: 12 }}
             >
 
-              <label>
-                {t('order.branch')}
-              </label>
+              <label>{t('order.branch')}</label>
 
               <input
                 value={form.bank.branch}
@@ -1479,9 +1471,7 @@ function CreateOrderForm() {
 
               <CurrencyInput
                 value={form.tx.send}
-                onChange={(v) =>
-                  set('tx', 'send', v)
-                }
+                onChange={(v) => set('tx', 'send', v)}
                 unit="USD"
               />
 
@@ -1491,9 +1481,7 @@ function CreateOrderForm() {
 
               <div className="field">
 
-                <label>
-                  {t('order.receiveCurrency')}
-                </label>
+                <label>{t('order.receiveCurrency')}</label>
 
                 <select
                   value={form.tx.cur}
@@ -1501,10 +1489,8 @@ function CreateOrderForm() {
                     set('tx', 'cur', e.target.value)
                   }
                 >
-
                   <option value="VND">VND</option>
                   <option value="USD">USD</option>
-
                 </select>
 
               </div>
@@ -1513,9 +1499,7 @@ function CreateOrderForm() {
 
                 <div className="field">
 
-                  <label>
-                    {t('order.rate')}
-                  </label>
+                  <label>{t('order.rate')}</label>
 
                   <input
                     type="number"
@@ -1535,9 +1519,7 @@ function CreateOrderForm() {
 
             <div className="field">
 
-              <label>
-                {t('order.receiveAmount')}
-              </label>
+              <label>{t('order.receiveAmount')}</label>
 
               <CurrencyInput
                 value={fmt(computed.receive)}
@@ -1551,9 +1533,7 @@ function CreateOrderForm() {
 
               <div className="field">
 
-                <label>
-                  {t('order.taxPercent')}
-                </label>
+                <label>{t('order.taxPercent')}</label>
 
                 <input
                   type="number"
@@ -1569,9 +1549,7 @@ function CreateOrderForm() {
 
               <div className="field">
 
-                <label>
-                  {t('order.feePercent')}
-                </label>
+                <label>{t('order.feePercent')}</label>
 
                 <input
                   type="number"
@@ -1591,9 +1569,7 @@ function CreateOrderForm() {
 
               <div className="field">
 
-                <label>
-                  {t('order.tax')}
-                </label>
+                <label>{t('order.tax')}</label>
 
                 <input
                   type="text"
@@ -1605,9 +1581,7 @@ function CreateOrderForm() {
 
               <div className="field">
 
-                <label>
-                  {t('order.fee')}
-                </label>
+                <label>{t('order.fee')}</label>
 
                 <input
                   type="text"
@@ -1634,24 +1608,19 @@ function CreateOrderForm() {
                     set('tx', 'pay', e.target.value)
                   }
                 >
-
                   <option>Tiền mặt</option>
                   <option>Chuyển khoản</option>
                   <option>Thẻ</option>
-
                 </select>
 
               </div>
 
               <div className="field">
 
-                <label>
-                  {t('order.status')}
-                </label>
+                <label>{t('order.status')}</label>
 
                 <select
                   value={form.status}
-
                   onChange={(e) =>
                     setForm((f) => ({
                       ...f,
@@ -1684,9 +1653,7 @@ function CreateOrderForm() {
 
             <div className="field">
 
-              <label>
-                {t('order.total')}
-              </label>
+              <label>{t('order.total')}</label>
 
               <CurrencyInput
                 value={fmt(computed.total)}
@@ -1699,9 +1666,7 @@ function CreateOrderForm() {
 
             <div className="field full tight">
 
-              <label>
-                {t('order.memo')}
-              </label>
+              <label>{t('order.memo')}</label>
 
               <textarea
                 value={form.tx.memo}
@@ -1723,12 +1688,10 @@ function CreateOrderForm() {
                 value={form.employee || me}
                 readOnly
                 placeholder={t('order.employee')}
-
                 style={{
                   background: 'var(--bg-soft,#f1f1f4)',
                   cursor: 'not-allowed',
                 }}
-
                 title="Tự lấy tên nhân viên của tài khoản đang đăng nhập"
               />
 
@@ -1958,7 +1921,7 @@ function CreateOrderForm() {
 
             </div>
 
-            {/* ===== TỔNG CƯỚC MÀU ĐỎ ===== */}
+            {/* ===== TỔNG CƯỚC ===== */}
 
             <div className="grid">
 
@@ -1982,7 +1945,7 @@ function CreateOrderForm() {
 
               </div>
 
-              {/* ===== MẶC ĐỊNH TIỀN MẶT ===== */}
+              {/* ===== TIỀN MẶT MẶC ĐỊNH ===== */}
 
               <div className="field">
 
@@ -2010,13 +1973,10 @@ function CreateOrderForm() {
 
               <div className="field">
 
-                <label>
-                  {t('order.status')}
-                </label>
+                <label>{t('order.status')}</label>
 
                 <select
                   value={form.status}
-
                   onChange={(e) =>
                     setForm((f) => ({
                       ...f,
@@ -2056,12 +2016,10 @@ function CreateOrderForm() {
                   value={form.employee || me}
                   readOnly
                   placeholder={t('order.employee')}
-
                   style={{
                     background: 'var(--bg-soft,#f1f1f4)',
                     cursor: 'not-allowed',
                   }}
-
                   title="Tự lấy theo tài khoản đang đăng nhập"
                 />
 
@@ -2136,13 +2094,8 @@ function CreateOrderForm() {
 
                         <select
                           value={it.product}
-
                           onChange={(e) =>
-                            updateCargoItem(
-                              i,
-                              'product',
-                              e.target.value
-                            )
+                            updateCargoItem(i, 'product', e.target.value)
                           }
                         >
 
@@ -2167,13 +2120,8 @@ function CreateOrderForm() {
                         <input
                           inputMode="numeric"
                           value={it.qty}
-
                           onChange={(e) =>
-                            updateCargoItem(
-                              i,
-                              'qty',
-                              e.target.value
-                            )
+                            updateCargoItem(i, 'qty', e.target.value)
                           }
                         />
 
@@ -2184,13 +2132,8 @@ function CreateOrderForm() {
                         <input
                           inputMode="decimal"
                           value={it.price}
-
                           onChange={(e) =>
-                            updateCargoItem(
-                              i,
-                              'price',
-                              e.target.value
-                            )
+                            updateCargoItem(i, 'price', e.target.value)
                           }
                         />
 
@@ -2211,10 +2154,7 @@ function CreateOrderForm() {
                           type="button"
                           className="btn-del"
                           title="Xoá dòng"
-
-                          onClick={() =>
-                            removeCargoItem(i)
-                          }
+                          onClick={() => removeCargoItem(i)}
                         >
                           🗑
                         </button>
@@ -2291,9 +2231,7 @@ function CreateOrderForm() {
                       ? cargoInsurance.toFixed(2)
                       : form.cargo.insurance
                   }
-
                   onChange={setInsuranceManual}
-
                   unit="USD"
                 />
 
@@ -2301,12 +2239,13 @@ function CreateOrderForm() {
 
             </div>
 
+            {/* ===== TIN NHẮN ===== */}
+
             <label className="declare-msg-chk">
 
               <input
                 type="checkbox"
                 checked={!!form.cargo.allowMsg}
-
                 onChange={(e) =>
                   set(
                     'cargo',
@@ -2333,11 +2272,9 @@ function CreateOrderForm() {
 
                 <textarea
                   value={form.cargo.msg}
-
                   onChange={(e) =>
                     set('cargo', 'msg', e.target.value)
                   }
-
                   placeholder="Nhập nội dung tin nhắn gửi người nhận…"
                 />
 
