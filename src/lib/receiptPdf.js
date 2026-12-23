@@ -1,7 +1,7 @@
 // BN LOGISTICS & CARGO INC
-// RECEIPT PDF V7.1
+// RECEIPT PDF V7.2
 // AUTO FONT SIZE - FULL PAGE - LETTER
-// REMOVE GOODS DECLARATION TABLE
+// THIN BORDERS - REMOVE GOODS DECLARATION TABLE
 
 export async function downloadReceiptPdf({ order } = {}) {
 
@@ -51,8 +51,7 @@ export async function downloadReceiptPdf({ order } = {}) {
     sheet = original.cloneNode(true)
 
     // ===== BỎ BẢNG KÊ KHAI HÀNG HÓA =====
-    // Chỉ xóa trên bản PDF.
-    // Không xóa dữ liệu trong hệ thống.
+    // Không ảnh hưởng dữ liệu trong hệ thống.
 
     sheet.querySelectorAll(
       '.crc .rcpt-decl'
@@ -336,7 +335,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       }
 
-      /* ===== KHUNG NGOÀI ===== */
+      /* ===== KHUNG NGOÀI MẢNH ===== */
 
       #receipt-pdf-v7 .pdf-crc-rows {
 
@@ -348,7 +347,7 @@ export async function downloadReceiptPdf({ order } = {}) {
         height: auto !important;
         min-height: 0 !important;
 
-        border: 1px solid #000 !important;
+        border: 0.75px solid #555 !important;
 
       }
 
@@ -416,11 +415,18 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       }
 
-      /* ===== VIỀN LIỀN NÉT ===== */
+      /* ===== ĐƯỜNG KẺ GỬI HÀNG MẢNH ===== */
 
       #receipt-pdf-v7 .pdf-crc-rows table,
       #receipt-pdf-v7 .pdf-crc-rows td,
-      #receipt-pdf-v7 .pdf-crc-rows th,
+      #receipt-pdf-v7 .pdf-crc-rows th {
+
+        border: 0.5px solid #666 !important;
+
+      }
+
+      /* ===== GIỮ NGUYÊN VIỀN GỬI TIỀN ===== */
+
       #receipt-pdf-v7 .pdf-rcpt-grid,
       #receipt-pdf-v7 .pdf-rcpt-grid td,
       #receipt-pdf-v7 .pdf-rcpt-grid th {
@@ -448,7 +454,7 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 .pdf-crc-fee-grand td {
 
         font-weight: bold !important;
-        border-top: 2px solid #000 !important;
+        border-top: 0.75px solid #555 !important;
 
       }
 
@@ -476,18 +482,18 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       }
 
-      /* ===== TỔNG CƯỚC ===== */
+      /* ===== TỔNG CƯỚC VIỀN MẢNH ===== */
 
       #receipt-pdf-v7 .pdf-crc-grand-table {
 
-        border: 2px solid #000 !important;
+        border: 0.75px solid #555 !important;
         margin-top: 5px !important;
 
       }
 
       #receipt-pdf-v7 .pdf-crc-grand-table td {
 
-        border: 2px solid #000 !important;
+        border: 0.75px solid #555 !important;
 
         font-size: 17px !important;
         font-weight: bold !important;
@@ -795,6 +801,31 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       }
 
+      /* ===== V7.2 ĐẢM BẢO VIỀN MẢNH ===== */
+
+      #receipt-pdf-v7 .pdf-crc-rows
+      .pdf-crc-detail-table,
+
+      #receipt-pdf-v7 .pdf-crc-rows
+      .pdf-crc-detail-table td,
+
+      #receipt-pdf-v7 .pdf-crc-rows
+      .pdf-crc-detail-table th {
+
+        border: 0.5px solid #666 !important;
+
+      }
+
+      #receipt-pdf-v7 .pdf-crc-rows
+      .pdf-crc-grand-table,
+
+      #receipt-pdf-v7 .pdf-crc-rows
+      .pdf-crc-grand-table td {
+
+        border: 0.75px solid #555 !important;
+
+      }
+
       /* ===== CHẾ ĐỘ THU GỌN ===== */
 
       #receipt-pdf-v7.pdf-compact th,
@@ -1012,6 +1043,7 @@ export async function downloadReceiptPdf({ order } = {}) {
         })
 
         // ===== TĂNG FONT VÀ KHOẢNG CÁCH =====
+        // Không tăng độ dày đường viền.
 
         const applyScale = (factor) => {
 
@@ -1226,7 +1258,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     doc.save(
 
-      'receipt-letter-v7.1-' +
+      'receipt-letter-v7.2-' +
 
       (order?.code || 'order') +
 
@@ -1237,7 +1269,7 @@ export async function downloadReceiptPdf({ order } = {}) {
   } catch (error) {
 
     console.error(
-      'Receipt PDF V7.1 Error:',
+      'Receipt PDF V7.2 Error:',
       error
     )
 
