@@ -230,9 +230,11 @@ const RECEIPT_WRAP_CSS = `
 
 `
 
-// ===== CSS RIÊNG CHO IN BẰNG TRÌNH DUYỆT =====
-// CARGO BROWSER PRINT V7.3
-// LETTER - SAFE MARGINS - SHORT SIGNATURES
+// =============================================
+// CARGO BROWSER PRINT V7.4
+// COMPACT ONE PAGE - US LETTER
+// SAFE MARGINS - SHORT SIGNATURES
+// =============================================
 
 const CARGO_PRINT_CSS = `
 
@@ -243,12 +245,11 @@ const CARGO_PRINT_CSS = `
       margin: 9mm;
     }
 
-    /* ===== RESET TOÀN BỘ KHUNG BAO NGOÀI ===== */
+    /* ===== RESET KHUNG BAO NGOÀI ===== */
 
     html,
     body,
     body :has(#receipt-sheet) {
-
       width: 100% !important;
       max-width: 100% !important;
       min-width: 0 !important;
@@ -261,7 +262,6 @@ const CARGO_PRINT_CSS = `
       padding: 0 !important;
 
       display: block !important;
-
       position: static !important;
       inset: auto !important;
 
@@ -277,9 +277,7 @@ const CARGO_PRINT_CSS = `
       contain: none !important;
 
       box-sizing: border-box !important;
-
       background: #fff !important;
-
     }
 
     /* ===== CHỈ IN RECEIPT ===== */
@@ -287,22 +285,17 @@ const CARGO_PRINT_CSS = `
     body > :not(:has(#receipt-sheet)):not(#receipt-sheet),
     body :has(#receipt-sheet) >
       :not(:has(#receipt-sheet)):not(#receipt-sheet) {
-
       display: none !important;
-
     }
 
     .no-print,
     .receipt-actions {
-
       display: none !important;
-
     }
 
     /* ===== KHUNG GIẤY ===== */
 
     #receipt-sheet {
-
       display: block !important;
       position: static !important;
       inset: auto !important;
@@ -335,32 +328,25 @@ const CARGO_PRINT_CSS = `
       color: #000 !important;
 
       box-sizing: border-box !important;
-
       visibility: visible !important;
 
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
-
     }
 
     #receipt-sheet * {
-
       box-sizing: border-box !important;
-
       color: #000 !important;
-
       white-space: normal !important;
       overflow-wrap: anywhere !important;
-
       visibility: visible !important;
-
       -webkit-text-size-adjust: none !important;
       text-size-adjust: none !important;
-
     }
 
-    #receipt-sheet .crc {
+    /* ===== BỐ CỤC COMPACT ===== */
 
+    #receipt-sheet .crc {
       position: static !important;
 
       width: 100% !important;
@@ -369,6 +355,7 @@ const CARGO_PRINT_CSS = `
 
       height: auto !important;
       min-height: 0 !important;
+      max-height: none !important;
 
       margin: 0 !important;
       padding: 0 !important;
@@ -376,23 +363,19 @@ const CARGO_PRINT_CSS = `
       overflow: visible !important;
 
       font-family: "Times New Roman", serif !important;
-      font-size: 11pt !important;
-      line-height: 1.2 !important;
-
+      font-size: 10pt !important;
+      line-height: 1.12 !important;
     }
 
-    /* ===== BỎ KÊ KHAI HÀNG HÓA KHI IN ===== */
+    /* ===== BỎ KÊ KHAI HÀNG HÓA ===== */
 
     #receipt-sheet .crc .rcpt-decl {
-
       display: none !important;
-
     }
 
-    /* ===== HEADER KHÔNG BỊ CẮT ===== */
+    /* ===== HEADER ===== */
 
     #receipt-sheet .crc-head {
-
       display: grid !important;
 
       grid-template-columns:
@@ -400,7 +383,6 @@ const CARGO_PRINT_CSS = `
         minmax(0, 1fr) !important;
 
       align-items: start !important;
-
       gap: 3mm !important;
 
       width: 100% !important;
@@ -409,21 +391,18 @@ const CARGO_PRINT_CSS = `
       height: auto !important;
       min-height: 0 !important;
 
-      margin: 0 0 3mm !important;
+      margin: 0 0 2mm !important;
       padding: 0 !important;
 
       position: static !important;
-
       overflow: visible !important;
 
       break-inside: avoid !important;
       page-break-inside: avoid !important;
-
     }
 
     #receipt-sheet .crc-co,
     #receipt-sheet .crc-head-right {
-
       width: auto !important;
       max-width: 100% !important;
       min-width: 0 !important;
@@ -432,46 +411,35 @@ const CARGO_PRINT_CSS = `
       padding: 0 !important;
 
       position: static !important;
-
       overflow: visible !important;
-
     }
 
     #receipt-sheet .crc-co-name {
-
-      font-size: 15pt !important;
+      font-size: 14pt !important;
       font-weight: bold !important;
-
-      line-height: 1.15 !important;
+      line-height: 1.1 !important;
 
       margin: 0 0 1mm !important;
       padding: 0 !important;
-
     }
 
     #receipt-sheet .crc-co-addr {
-
-      font-size: 9pt !important;
-      line-height: 1.2 !important;
-
+      font-size: 8.5pt !important;
+      line-height: 1.12 !important;
       margin: 0 !important;
-
     }
 
     #receipt-sheet .crc-head-right {
-
       text-align: right !important;
-
     }
 
     /* ===== BARCODE ===== */
 
     #receipt-sheet .crc-barcode {
-
       display: block !important;
 
       width: 100% !important;
-      max-width: 64mm !important;
+      max-width: 60mm !important;
 
       height: auto !important;
       min-height: 0 !important;
@@ -481,34 +449,25 @@ const CARGO_PRINT_CSS = `
       padding: 0 !important;
 
       overflow: visible !important;
-
     }
 
     #receipt-sheet .crc-code {
-
-      font-size: 11pt !important;
+      font-size: 10pt !important;
       font-weight: bold !important;
-
-      line-height: 1.2 !important;
-
+      line-height: 1.1 !important;
       margin: 0 !important;
-
     }
 
     #receipt-sheet .crc-date,
     #receipt-sheet .crc-emp {
-
-      font-size: 9pt !important;
-      line-height: 1.2 !important;
-
+      font-size: 8.5pt !important;
+      line-height: 1.1 !important;
       margin: 0 !important;
-
     }
 
     /* ===== KHUNG THÔNG TIN ===== */
 
     #receipt-sheet .crc-rows {
-
       display: block !important;
 
       width: 100% !important;
@@ -519,89 +478,81 @@ const CARGO_PRINT_CSS = `
       max-height: none !important;
 
       margin: 0 !important;
-      padding: 1.5mm !important;
+      padding: 1mm !important;
 
-      border: 0.75px solid #555 !important;
-
+      border: 1px solid #888 !important;
     }
 
-    #receipt-sheet .crc-detail-table {
+    /* ===== BẢNG THÔNG TIN GỌN ===== */
 
+    #receipt-sheet .crc-detail-table {
       width: 100% !important;
+      max-width: 100% !important;
 
       table-layout: fixed !important;
       border-collapse: collapse !important;
 
       margin: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
 
-      border: 0.5px solid #666 !important;
-
+      border: 1px solid #999 !important;
     }
 
     #receipt-sheet .crc-detail-table td {
+      font-size: 10pt !important;
+      line-height: 1.12 !important;
 
-      font-size: 10.5pt !important;
-      line-height: 1.2 !important;
-
-      padding: 1.5mm !important;
+      padding: 0.8mm 1.2mm !important;
 
       height: auto !important;
       min-height: 0 !important;
+      max-height: none !important;
 
-      border: 0.5px solid #666 !important;
+      border: 1px solid #999 !important;
 
       vertical-align: middle !important;
-
     }
 
     #receipt-sheet .crc-detail-table tr {
-
       height: auto !important;
       min-height: 0 !important;
+      max-height: none !important;
 
       break-inside: avoid !important;
       page-break-inside: avoid !important;
-
     }
 
     /* ===== TỔNG TIỀN THANH TOÁN ===== */
 
     #receipt-sheet .crc-grand-table {
-
       width: 100% !important;
 
-      margin: 2mm 0 !important;
+      margin: 1.5mm 0 !important;
 
-      border: 0.75px solid #555 !important;
+      border: 1px solid #777 !important;
 
       break-inside: avoid !important;
       page-break-inside: avoid !important;
-
     }
 
     #receipt-sheet .crc-grand-table td {
-
-      font-size: 13pt !important;
+      font-size: 12pt !important;
       font-weight: bold !important;
+      line-height: 1.08 !important;
 
-      line-height: 1.2 !important;
+      padding: 1.2mm !important;
 
-      padding: 2mm !important;
-
-      border: 0.75px solid #555 !important;
-
+      border: 1px solid #777 !important;
     }
 
     #receipt-sheet .crc-grand-table td:last-child {
-
       text-align: right !important;
-
     }
 
-    /* ===== THU NHỎ KHUNG CHỮ KÝ ===== */
+    /* ===== CHỮ KÝ NGẮN VÀ GỌN ===== */
 
     #receipt-sheet .crc-signs {
-
       width: 100% !important;
 
       height: auto !important;
@@ -615,151 +566,126 @@ const CARGO_PRINT_CSS = `
 
       break-inside: avoid !important;
       page-break-inside: avoid !important;
-
     }
 
     #receipt-sheet .crc-signs tbody,
     #receipt-sheet .crc-signs tr {
-
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
-
     }
 
     #receipt-sheet .crc-signs td {
-
       width: 50% !important;
 
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
 
-      padding: 0 5mm 1mm !important;
-
+      padding: 0 3mm 1mm !important;
       border: none !important;
 
-      font-size: 10pt !important;
-      line-height: 1.2 !important;
+      font-size: 9pt !important;
+      line-height: 1.1 !important;
 
       text-align: center !important;
       vertical-align: bottom !important;
-
     }
 
     #receipt-sheet .crc-signs .rcpt-sigline {
-
-      width: 85% !important;
+      width: 75% !important;
 
       height: 0 !important;
       min-height: 0 !important;
       max-height: 0 !important;
 
-      margin: 10mm auto 1.5mm !important;
-
+      margin: 7mm auto 1mm !important;
       padding: 0 !important;
 
       border: none !important;
-      border-top: 0.75px solid #555 !important;
-
+      border-top: 1px solid #888 !important;
     }
 
     /* ===== LƯU Ý ===== */
 
     #receipt-sheet .crc-note {
-
-      font-size: 10pt !important;
+      font-size: 9.5pt !important;
       font-weight: bold !important;
-
       text-align: center !important;
 
-      margin: 3mm 0 1mm !important;
-
-      line-height: 1.2 !important;
-
+      margin: 2mm 0 0.5mm !important;
+      line-height: 1.1 !important;
     }
 
     #receipt-sheet .crc-note-sub {
-
-      font-size: 9pt !important;
+      font-size: 8.5pt !important;
       font-style: italic !important;
-
       text-align: center !important;
 
-      margin: 1mm 0 !important;
-
-      line-height: 1.2 !important;
-
+      margin: 0.5mm 0 !important;
+      line-height: 1.1 !important;
     }
 
-    /* ===== POLICY RỘNG VÀ DỄ ĐỌC ===== */
+    /* ===== POLICY COMPACT ===== */
 
     #receipt-sheet .crc-policy-ttl {
-
-      font-size: 12pt !important;
+      font-size: 11pt !important;
       font-weight: bold !important;
-
       text-align: center !important;
 
-      margin: 2mm 0 1mm !important;
+      line-height: 1.1 !important;
+      margin: 1.5mm 0 0.5mm !important;
 
       break-after: avoid !important;
-
     }
 
     #receipt-sheet .crc-policy {
-
       width: 100% !important;
       min-width: 0 !important;
       max-width: 100% !important;
 
-      font-size: 10pt !important;
-      line-height: 1.24 !important;
+      height: auto !important;
+      min-height: 0 !important;
+
+      font-size: 9pt !important;
+      line-height: 1.12 !important;
 
       text-align: justify !important;
 
-      margin: 1mm 0 !important;
+      margin: 0.7mm 0 !important;
       padding: 0 !important;
 
       overflow: visible !important;
 
       orphans: 2;
       widows: 2;
-
     }
 
     #receipt-sheet .crc-bullet {
+      font-size: 9pt !important;
+      line-height: 1.12 !important;
 
-      font-size: 10pt !important;
-      line-height: 1.24 !important;
-
-      margin: 0.5mm 0 !important;
+      margin: 0.3mm 0 !important;
       padding-left: 2mm !important;
-
     }
 
     #receipt-sheet .crc-cert {
-
-      font-size: 9.5pt !important;
+      font-size: 8.5pt !important;
       font-weight: bold !important;
-
       text-align: center !important;
 
-      line-height: 1.2 !important;
+      line-height: 1.12 !important;
 
-      margin: 2mm 0 0 !important;
+      margin: 1mm 0 0 !important;
 
       break-inside: avoid !important;
-
     }
 
     #receipt-sheet .crc-msg {
+      font-size: 9pt !important;
+      line-height: 1.12 !important;
 
-      font-size: 10pt !important;
-      line-height: 1.2 !important;
-
-      margin: 1mm 0 !important;
-
+      margin: 0.7mm 0 !important;
     }
 
   }
@@ -1073,7 +999,7 @@ const CARGO_POLICY = [
   },
 ]
 
-// ===== MÃ VẠCH KHÔNG BỊ CẮT =====
+// ===== MÃ VẠCH =====
 
 function Barcode({ value }) {
 
@@ -1092,8 +1018,6 @@ function Barcode({ value }) {
           width: 1.4,
           margin: 0,
         })
-
-        // Giữ đúng tỷ lệ khi in và xuất PDF
 
         const svg = ref.current
 
@@ -1190,8 +1114,6 @@ function cargoAmounts(c, items) {
         ? freight / weight
         : null
 
-  // GIÁ TRỊ HÀNG KÊ KHAI TÍNH RIÊNG
-
   const declared =
     Array.isArray(c.items) &&
     items.every(
@@ -1222,8 +1144,7 @@ function cargoAmounts(c, items) {
         : null
     )
 
-  // TỔNG TIỀN THANH TOÁN
-  // = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
+  // TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
 
   const grandTotal =
     freight !== null &&
@@ -1504,7 +1425,7 @@ function CargoReceipt({ order, recvAddr }) {
 
         {/* ===== KÊ KHAI HÀNG HÓA ===== */}
         {/* CHỈ HIỂN THỊ TRÊN WEBSITE */}
-        {/* TỰ ĐỘNG ẨN KHI IN HOẶC XUẤT PDF */}
+        {/* ẨN KHI IN HOẶC XUẤT PDF */}
 
         <table className="rcpt-decl rcpt-mt">
 
@@ -1897,7 +1818,7 @@ export default function Receipt() {
         onClick={() => window.print()}
         title={
           isCargo
-            ? 'In trực tiếp khổ Letter, lề an toàn'
+            ? 'In trực tiếp Letter - Compact V7.4'
             : 'In biên nhận bằng trình duyệt'
         }
       >
@@ -1915,8 +1836,6 @@ export default function Receipt() {
     return (
 
       <>
-
-        {/* CSS IN RIÊNG CHO GỬI HÀNG */}
 
         <style>
           {RECEIPT_WRAP_CSS + CARGO_PRINT_CSS}
