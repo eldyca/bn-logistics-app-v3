@@ -7,7 +7,8 @@ import { fmt, fdate, num } from '../lib/format'
 import { downloadReceiptPdf } from '../lib/receiptPdf'
 
 // BN LOGISTICS & CARGO INC
-// RECEIPT V7.5
+// RECEIPT V7.6
+// REMOVE GOODS DECLARATION COMPLETELY
 // CARGO DESCRIPTION ONLY
 // LETTER - COMPACT PRINT
 
@@ -18,7 +19,6 @@ const RECEIPT_WRAP_CSS = `
   #receipt-sheet .rcpt-grid,
   #receipt-sheet .crc-detail-table,
   #receipt-sheet .crc-fee-table,
-  #receipt-sheet .rcpt-decl,
   #receipt-sheet .crc-grand-table {
     width: 100% !important;
     max-width: 100% !important;
@@ -34,8 +34,6 @@ const RECEIPT_WRAP_CSS = `
   #receipt-sheet .crc-detail-table td,
   #receipt-sheet .crc-fee-table th,
   #receipt-sheet .crc-fee-table td,
-  #receipt-sheet .rcpt-decl th,
-  #receipt-sheet .rcpt-decl td,
   #receipt-sheet .crc-grand-table td {
     border: 1px solid #000 !important;
     box-sizing: border-box !important;
@@ -55,16 +53,14 @@ const RECEIPT_WRAP_CSS = `
     width: 50% !important;
   }
 
-  #receipt-sheet .rcpt-grid tr,
-  #receipt-sheet .rcpt-decl tr {
+  #receipt-sheet .rcpt-grid tr {
     height: auto !important;
     max-height: none !important;
   }
 
   #receipt-sheet .rcpt-grid th,
   #receipt-sheet .crc-detail-table th,
-  #receipt-sheet .crc-fee-table th,
-  #receipt-sheet .rcpt-decl th {
+  #receipt-sheet .crc-fee-table th {
     text-align: center !important;
     background: transparent !important;
     color: #000 !important;
@@ -141,14 +137,12 @@ const RECEIPT_WRAP_CSS = `
   }
 
   #receipt-sheet .crc-detail-table,
-  #receipt-sheet .crc-fee-table,
-  #receipt-sheet .rcpt-decl {
+  #receipt-sheet .crc-fee-table {
     margin: 8px 0 !important;
   }
 
   #receipt-sheet .crc-detail-table td,
-  #receipt-sheet .crc-fee-table td,
-  #receipt-sheet .rcpt-decl td {
+  #receipt-sheet .crc-fee-table td {
     width: auto !important;
   }
 
@@ -158,13 +152,8 @@ const RECEIPT_WRAP_CSS = `
   }
 
   #receipt-sheet .crc-fee-table td:last-child,
-  #receipt-sheet .rcpt-decl .r,
   #receipt-sheet .crc-grand-table td:last-child {
     text-align: right !important;
-  }
-
-  #receipt-sheet .rcpt-decl .c {
-    text-align: center !important;
   }
 
   #receipt-sheet .crc-fee-grand td {
@@ -187,10 +176,7 @@ const RECEIPT_WRAP_CSS = `
 
   #receipt-sheet .crc-detail-table,
   #receipt-sheet .crc-detail-table td,
-  #receipt-sheet .crc-detail-table th,
-  #receipt-sheet .crc .rcpt-decl,
-  #receipt-sheet .crc .rcpt-decl td,
-  #receipt-sheet .crc .rcpt-decl th {
+  #receipt-sheet .crc-detail-table th {
     border: 0.5px solid #666 !important;
   }
 
@@ -235,6 +221,12 @@ const RECEIPT_WRAP_CSS = `
     overflow-wrap: anywhere !important;
   }
 
+  /* ===== KHÔNG HIỂN THỊ KÊ KHAI ===== */
+
+  #receipt-sheet .crc .rcpt-decl {
+    display: none !important;
+  }
+
 `
 
 // ===== CSS IN TRÌNH DUYỆT =====
@@ -247,6 +239,8 @@ const CARGO_PRINT_CSS = `
       size: letter portrait;
       margin: 9mm;
     }
+
+    /* ===== RESET KHUNG BAO NGOÀI ===== */
 
     html,
     body,
@@ -379,7 +373,7 @@ const CARGO_PRINT_CSS = `
 
     }
 
-    /* ===== ẨN KÊ KHAI HÀNG HOÁ ===== */
+    /* ===== KHÔNG IN KÊ KHAI ===== */
 
     #receipt-sheet .crc .rcpt-decl {
       display: none !important;
@@ -834,8 +828,11 @@ function Line({ k, v }) {
 
   return (
     <div className="rcpt-line">
+
       <span className="lk">{k}:</span>{' '}
+
       <span className="lv">{v ?? ''}</span>
+
     </div>
   )
 
@@ -905,10 +902,12 @@ function Parties({
       </colgroup>
 
       <thead>
+
         <tr>
           <th>SENDER (Người gửi)</th>
           <th>RECIPIENT (Người nhận)</th>
         </tr>
+
       </thead>
 
       <tbody>
@@ -1161,11 +1160,14 @@ function savedNumber(value) {
 
 function cargoAmounts(c, items) {
 
-  const weight = savedNumber(c.weight)
+  const weight =
+    savedNumber(c.weight)
 
-  const perLb = savedNumber(c.freightPerLb)
+  const perLb =
+    savedNumber(c.freightPerLb)
 
-  const legacyFreight = savedNumber(c.freight)
+  const legacyFreight =
+    savedNumber(c.freight)
 
   const freight =
     weight !== null && perLb !== null
@@ -1178,6 +1180,11 @@ function cargoAmounts(c, items) {
       : freight !== null && weight > 0
         ? freight / weight
         : null
+
+  // =====================================
+  // GIỮ DỮ LIỆU KÊ KHAI ĐỂ TÍNH TIỀN HÀNG
+  // KHÔNG HIỂN THỊ BẢNG KÊ KHAI
+  // =====================================
 
   const declared =
     Array.isArray(c.items) &&
@@ -1211,6 +1218,7 @@ function cargoAmounts(c, items) {
         : null
     )
 
+  // ===== TỔNG TIỀN THANH TOÁN =====
   // TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
   // KHÔNG CỘNG GIÁ TRỊ HÀNG HOÁ
 
@@ -1253,10 +1261,7 @@ function CargoReceipt({ order, recvAddr }) {
     grandTotal,
   } = cargoAmounts(c, items)
 
-  // ======================================
-  // V7.5: CHỈ LẤY MÔ TẢ HÀNG HOÁ
-  // Không ghép danh sách sản phẩm kê khai.
-  // ======================================
+  // ===== CHỈ LẤY MÔ TẢ HÀNG HOÁ =====
 
   const cargoDescription =
     String(c.desc || '').trim()
@@ -1396,7 +1401,6 @@ function CargoReceipt({ order, recvAddr }) {
             </tr>
 
             {/* ===== MÔ TẢ HÀNG HOÁ ===== */}
-            {/* Chỉ hiển thị nội dung c.desc */}
 
             <tr>
 
@@ -1412,7 +1416,7 @@ function CargoReceipt({ order, recvAddr }) {
 
             </tr>
 
-            {/* ===== DỊCH VỤ ===== */}
+            {/* ===== DỊCH VỤ / THANH TOÁN ===== */}
 
             <tr>
 
@@ -1459,7 +1463,7 @@ function CargoReceipt({ order, recvAddr }) {
 
             </tr>
 
-            {/* ===== TIỀN CƯỚC ===== */}
+            {/* ===== TIỀN CƯỚC / PHỤ PHÍ ===== */}
 
             <tr>
 
@@ -1503,114 +1507,10 @@ function CargoReceipt({ order, recvAddr }) {
 
         </table>
 
-        {/* ===== KÊ KHAI HÀNG HOÁ ===== */}
-        {/* CHỈ HIỂN THỊ TRÊN WEBSITE */}
-        {/* ẨN KHI IN HOẶC XUẤT PDF */}
-
-        <table className="rcpt-decl rcpt-mt">
-
-          <colgroup>
-            <col style={{ width: '37%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '23%' }} />
-            <col style={{ width: '27%' }} />
-          </colgroup>
-
-          <thead>
-
-            <tr>
-
-              <th colSpan={4}>
-                KÊ KHAI HÀNG HÓA
-              </th>
-
-            </tr>
-
-            <tr>
-
-              <th>Sản phẩm</th>
-              <th className="c">SL</th>
-              <th className="r">Đơn giá</th>
-              <th className="r">Thành tiền</th>
-
-            </tr>
-
-          </thead>
-
-          <tbody>
-
-            {items.length > 0 ? (
-
-              items.map((it, i) => (
-
-                <tr key={i}>
-
-                  <td>
-                    {show(it.product)}
-                  </td>
-
-                  <td className="c">
-                    {show(it.qty)}
-                  </td>
-
-                  <td className="r">
-                    {usd(savedNumber(it.price))}
-                  </td>
-
-                  <td className="r">
-
-                    {usd(
-                      savedNumber(it.qty) !== null &&
-                      savedNumber(it.price) !== null
-                        ? num(it.qty) * num(it.price)
-                        : null
-                    )}
-
-                  </td>
-
-                </tr>
-
-              ))
-
-            ) : (
-
-              <tr>
-
-                <td colSpan={4}>
-                  Chưa có sản phẩm kê khai
-                </td>
-
-              </tr>
-
-            )}
-
-          </tbody>
-
-          <tfoot>
-
-            <tr>
-
-              <td colSpan={3}>
-
-                <b>Tổng giá trị hàng kê khai</b>
-
-                <br />
-
-                <small>
-                  Không cộng vào phí vận chuyển
-                </small>
-
-              </td>
-
-              <td className="r">
-                <b>{usd(declared)}</b>
-              </td>
-
-            </tr>
-
-          </tfoot>
-
-        </table>
+        {/* ================================= */}
+        {/* V7.6 ĐÃ XÓA BẢNG KÊ KHAI HÀNG HOÁ */}
+        {/* KHÔNG XÓA DỮ LIỆU TRONG HỆ THỐNG  */}
+        {/* ================================= */}
 
         {/* ===== TỔNG TIỀN THANH TOÁN ===== */}
 
@@ -1896,7 +1796,7 @@ export default function Receipt() {
         onClick={() => window.print()}
         title={
           isCargo
-            ? 'In trực tiếp Letter - V7.5'
+            ? 'In trực tiếp Letter - V7.6'
             : 'In biên nhận bằng trình duyệt'
         }
       >
