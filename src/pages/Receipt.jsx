@@ -127,7 +127,7 @@ const RECEIPT_WRAP_CSS = `
   }
 
   #receipt-sheet .crc-rows {
-    border: 1px solid #000 !important;
+    border: 0.75px solid #555 !important;
     box-sizing: border-box !important;
     min-width: 0 !important;
     height: auto !important;
@@ -150,12 +150,6 @@ const RECEIPT_WRAP_CSS = `
     vertical-align: middle !important;
   }
 
-  #receipt-sheet .crc-detail-table .crc-inline-total td {
-    font-weight: bold !important;
-    font-size: 1.15em !important;
-    border-top: 1px solid #000 !important;
-  }
-
   #receipt-sheet .crc-fee-table td:last-child,
   #receipt-sheet .rcpt-decl .r,
   #receipt-sheet .crc-grand-table td:last-child {
@@ -168,12 +162,14 @@ const RECEIPT_WRAP_CSS = `
 
   #receipt-sheet .crc-fee-grand td {
     font-weight: bold !important;
-    border-top: 2px solid #000 !important;
+    border-top: 0.75px solid #555 !important;
   }
+
+  /* ===== TỔNG TIỀN THANH TOÁN ===== */
 
   #receipt-sheet .crc-grand-table {
     margin: 10px 0 !important;
-    border: 2px solid #000 !important;
+    border: 0.75px solid #555 !important;
   }
 
   #receipt-sheet .crc-grand-table td {
@@ -181,7 +177,18 @@ const RECEIPT_WRAP_CSS = `
     font-size: 1.2em !important;
     padding: 8px !important;
     vertical-align: middle !important;
-    border: 1px solid #000 !important;
+    border: 0.75px solid #555 !important;
+  }
+
+  /* ===== ĐƯỜNG VIỀN MẢNH GỬI HÀNG ===== */
+
+  #receipt-sheet .crc-detail-table,
+  #receipt-sheet .crc-detail-table td,
+  #receipt-sheet .crc-detail-table th,
+  #receipt-sheet .crc .rcpt-decl,
+  #receipt-sheet .crc .rcpt-decl td,
+  #receipt-sheet .crc .rcpt-decl th {
+    border: 0.5px solid #666 !important;
   }
 
   #receipt-sheet .crc-signs,
@@ -319,7 +326,9 @@ function Line({ k, v }) {
 // ===== HEADER GỬI TIỀN =====
 
 function Header({ order, title }) {
+
   return (
+
     <div className="rcpt-head">
 
       <div className="rcpt-bigttl">
@@ -355,6 +364,7 @@ function Header({ order, title }) {
       </table>
 
     </div>
+
   )
 }
 
@@ -591,6 +601,7 @@ function savedNumber(value) {
   const n = Number(clean)
 
   return Number.isFinite(n) ? n : null
+
 }
 
 // ===== TÍNH CHI PHÍ VẬN CHUYỂN =====
@@ -649,18 +660,16 @@ function cargoAmounts(c, items) {
         : null
     )
 
-  // TỔNG PHÍ = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
+  // TỔNG TIỀN THANH TOÁN
+  // = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
+  // KHÔNG CỘNG GIÁ TRỊ HÀNG KÊ KHAI
 
-  const total =
+  const grandTotal =
     freight !== null &&
     surcharge !== null &&
     insurance !== null
       ? freight + surcharge + insurance
       : null
-
-  // KHÔNG CỘNG GIÁ TRỊ HÀNG KÊ KHAI
-
-  const grandTotal = total
 
   return {
     weight,
@@ -670,9 +679,9 @@ function cargoAmounts(c, items) {
     surcharge,
     insurance,
     pct,
-    total,
     grandTotal,
   }
+
 }
 
 // ===== BIÊN NHẬN GỬI HÀNG =====
@@ -691,7 +700,6 @@ function CargoReceipt({ order, recvAddr }) {
     declared,
     surcharge,
     insurance,
-    total,
     grandTotal,
   } = cargoAmounts(c, items)
 
@@ -788,7 +796,7 @@ function CargoReceipt({ order, recvAddr }) {
 
       <div className="crc-rows">
 
-        {/* ===== BẢNG RECEIPT THEO MẪU MỚI ===== */}
+        {/* ===== THÔNG TIN RECEIPT ===== */}
 
         <table className="crc-detail-table">
 
@@ -953,23 +961,12 @@ function CargoReceipt({ order, recvAddr }) {
 
             </tr>
 
-            {/* TỔNG PHÍ */}
-
-            <tr className="crc-inline-total">
-
-              <td colSpan={3}>
-
-                <b>TỔNG PHÍ: {usd(total)}</b>
-
-              </td>
-
-            </tr>
-
           </tbody>
 
         </table>
 
         {/* ===== KÊ KHAI HÀNG HÓA ===== */}
+        {/* V7.2 TỰ ĐỘNG LOẠI BỎ KHI XUẤT PDF */}
 
         <table className="rcpt-decl rcpt-mt">
 
@@ -1079,7 +1076,7 @@ function CargoReceipt({ order, recvAddr }) {
 
         </table>
 
-        {/* ===== TỔNG CƯỚC PHÍ CUỐI CÙNG ===== */}
+        {/* ===== TỔNG TIỀN THANH TOÁN ===== */}
 
         <table className="crc-grand-table">
 
@@ -1093,7 +1090,7 @@ function CargoReceipt({ order, recvAddr }) {
             <tr>
 
               <td>
-                TỔNG CƯỚC PHÍ VẬN CHUYỂN
+                TỔNG TIỀN THANH TOÁN
               </td>
 
               <td>
@@ -1249,6 +1246,7 @@ function Signs() {
     </table>
 
   )
+
 }
 
 // ===== RECEIPT MAIN =====
