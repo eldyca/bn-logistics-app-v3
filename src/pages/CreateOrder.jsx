@@ -84,11 +84,19 @@ const EMPTY = {
     reason: 'Gifts (Quà tặng)',
     freightPerLb: '0.00',
     goodsValue: '0.00',
-    box: '',
+
+    // ===== MẶC ĐỊNH BOX NEW =====
+    box: 'New',
+
     surcharge: '0.00',
     insurance: '0.00',
-    insurancePct: '',
-    pay: '',
+
+    // ===== MẶC ĐỊNH BẢO HIỂM 1% =====
+    insurancePct: '1',
+
+    // ===== MẶC ĐỊNH TIỀN MẶT =====
+    pay: 'Tiền mặt',
+
     items: [],
     allowMsg: false,
     msg: '',
@@ -166,7 +174,7 @@ function clearDraft(key) {
   }
 }
 
-// ===== PHÂN BIỆT TÀI KHOẢN VÀ ĐƠN HÀNG =====
+// ===== PHÂN BIỆT TÀI KHOẢN =====
 
 export default function CreateOrder() {
   const { id } = useParams()
@@ -459,7 +467,7 @@ function CreateOrderForm() {
   }
 
   // ===== SỬA ĐƠN HÀNG CŨ =====
-  // Không reset biểu mẫu khi danh sách đơn cập nhật.
+  // Không áp dụng mặc định mới vào đơn cũ.
 
   const loadedEditRef = useRef(false)
 
@@ -486,9 +494,15 @@ function CreateOrderForm() {
 
       cargo: {
         ...EMPTY.cargo,
+
+        // Giữ nguyên dữ liệu của đơn hàng cũ.
         service: '',
         goodsType: '',
         reason: '',
+        box: '',
+        insurancePct: '',
+        pay: '',
+
         ...(r.cargo || {}),
       },
 
@@ -606,7 +620,6 @@ function CreateOrderForm() {
       : num(form.cargo.insurance)
 
   // ===== TỔNG CƯỚC VẬN CHUYỂN =====
-  // Không cộng giá trị hàng kê khai.
 
   const cargoFreight =
     num(form.cargo.weight) *
@@ -826,8 +839,6 @@ function CreateOrderForm() {
 
         const newId = await addOrder(payload)
 
-        // Chỉ xóa bản nháp sau khi lưu thành công.
-
         draftSavedRef.current = true
 
         clearDraft(draftKey)
@@ -837,8 +848,6 @@ function CreateOrderForm() {
       }
 
     } catch (e) {
-
-      // Nếu lưu lỗi, bản nháp vẫn còn.
 
       alert(e.message || String(e))
 
@@ -1071,6 +1080,7 @@ function CreateOrderForm() {
           </div>
 
         </div>
+
       </div>
 
       {/* ===== NGƯỜI NHẬN ===== */}
@@ -1348,6 +1358,7 @@ function CreateOrderForm() {
           )}
 
         </div>
+
       </div>
 
       {/* ===== NGÂN HÀNG ===== */}
@@ -1442,6 +1453,7 @@ function CreateOrderForm() {
             </div>
 
           </div>
+
         </div>
 
       )}
@@ -1723,6 +1735,7 @@ function CreateOrderForm() {
             </div>
 
           </div>
+
         </div>
 
       )}
@@ -1908,6 +1921,8 @@ function CreateOrderForm() {
 
             <div className="grid">
 
+              {/* ===== BOX MẶC ĐỊNH NEW ===== */}
+
               <div className="field">
 
                 <label>Box</label>
@@ -1920,8 +1935,8 @@ function CreateOrderForm() {
                 >
 
                   <option value="">— Chọn —</option>
-                  <option>New</option>
-                  <option>Used</option>
+                  <option value="New">New</option>
+                  <option value="Used">Used</option>
 
                 </select>
 
@@ -1967,6 +1982,8 @@ function CreateOrderForm() {
 
               </div>
 
+              {/* ===== MẶC ĐỊNH TIỀN MẶT ===== */}
+
               <div className="field">
 
                 <label>Hình thức thanh toán</label>
@@ -1979,9 +1996,9 @@ function CreateOrderForm() {
                 >
 
                   <option value="">— Chọn —</option>
-                  <option>Tiền mặt</option>
-                  <option>Thanh toán Vn</option>
-                  <option>Chưa thanh toán</option>
+                  <option value="Tiền mặt">Tiền mặt</option>
+                  <option value="Thanh toán Vn">Thanh toán Vn</option>
+                  <option value="Chưa thanh toán">Chưa thanh toán</option>
 
                 </select>
 
@@ -2053,6 +2070,7 @@ function CreateOrderForm() {
             </div>
 
           </div>
+
         </div>
 
       )}
@@ -2223,7 +2241,7 @@ function CreateOrderForm() {
 
             </div>
 
-            {/* ===== BẢO HIỂM ===== */}
+            {/* ===== BẢO HIỂM MẶC ĐỊNH 1% ===== */}
 
             <div
               className="grid"
@@ -2328,6 +2346,7 @@ function CreateOrderForm() {
             )}
 
           </div>
+
         </div>
 
       )}
