@@ -1,6 +1,7 @@
 // BN LOGISTICS & CARGO INC
-// RECEIPT PDF V7
-// AUTO FONT SIZE - FULL PAGE - LETTER - IOS FRIENDLY
+// RECEIPT PDF V7.1
+// AUTO FONT SIZE - FULL PAGE - LETTER
+// REMOVE GOODS DECLARATION TABLE
 
 export async function downloadReceiptPdf({ order } = {}) {
 
@@ -49,6 +50,16 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     sheet = original.cloneNode(true)
 
+    // ===== BỎ BẢNG KÊ KHAI HÀNG HÓA =====
+    // Chỉ xóa trên bản PDF.
+    // Không xóa dữ liệu trong hệ thống.
+
+    sheet.querySelectorAll(
+      '.crc .rcpt-decl'
+    ).forEach(table => {
+      table.remove()
+    })
+
     sheet.id = 'receipt-pdf-v7'
 
     const nodes = [
@@ -74,7 +85,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       }
 
-      // GIỮ NGUYÊN SVG BARCODE
+      // ===== GIỮ NGUYÊN SVG BARCODE =====
 
       if (
         node.namespaceURI ===
@@ -146,7 +157,6 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 {
 
         position: absolute !important;
-
         top: 0 !important;
         left: 0 !important;
 
@@ -169,8 +179,7 @@ export async function downloadReceiptPdf({ order } = {}) {
         background: #ffffff !important;
         color: #000000 !important;
 
-        font-family:
-          "Times New Roman", serif !important;
+        font-family: "Times New Roman", serif !important;
 
         font-size: 13px !important;
         line-height: 1.15 !important;
@@ -192,9 +201,7 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 * {
 
         box-sizing: border-box !important;
-
         font-family: inherit !important;
-
         color: #000000 !important;
 
         white-space: normal !important;
@@ -211,7 +218,6 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         font-size: inherit !important;
         line-height: inherit !important;
-
         font-weight: bold !important;
 
       }
@@ -269,7 +275,6 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 .pdf-crc-head-right {
 
         width: auto !important;
-
         max-width: 100% !important;
         min-width: 0 !important;
 
@@ -443,7 +448,6 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 .pdf-crc-fee-grand td {
 
         font-weight: bold !important;
-
         border-top: 2px solid #000 !important;
 
       }
@@ -451,7 +455,6 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 .pdf-crc-inline-total td {
 
         font-size: 15px !important;
-
         font-weight: bold !important;
 
         padding-top: 4px !important;
@@ -459,7 +462,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       }
 
-      /* ===== KÊ KHAI HÀNG ===== */
+      /* ===== CĂN CHỮ ===== */
 
       #receipt-pdf-v7 .pdf-r {
 
@@ -478,7 +481,6 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 .pdf-crc-grand-table {
 
         border: 2px solid #000 !important;
-
         margin-top: 5px !important;
 
       }
@@ -534,7 +536,6 @@ export async function downloadReceiptPdf({ order } = {}) {
       #receipt-pdf-v7 .pdf-crc-msg {
 
         font-size: 13px !important;
-
         margin: 3px 0 !important;
 
       }
@@ -543,9 +544,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       #receipt-pdf-v7 .pdf-crc-rows
       .pdf-rcpt-signs,
-
       #receipt-pdf-v7 .pdf-rcpt-signs,
-
       #receipt-pdf-v7 .pdf-crc-signs {
 
         width: 100% !important;
@@ -562,7 +561,6 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       #receipt-pdf-v7 .pdf-crc-rows
       .pdf-rcpt-signs td,
-
       #receipt-pdf-v7 .pdf-rcpt-signs td {
 
         width: 50% !important;
@@ -591,7 +589,6 @@ export async function downloadReceiptPdf({ order } = {}) {
         padding: 0 !important;
 
         border: none !important;
-
         border-top: 1px solid #000 !important;
 
       }
@@ -645,7 +642,6 @@ export async function downloadReceiptPdf({ order } = {}) {
         text-align: justify !important;
 
         margin: 3px 0 !important;
-
         padding: 0 !important;
 
       }
@@ -810,7 +806,6 @@ export async function downloadReceiptPdf({ order } = {}) {
 
       #receipt-pdf-v7.pdf-compact
       .pdf-crc-policy,
-
       #receipt-pdf-v7.pdf-compact
       .pdf-crc-bullet {
 
@@ -894,8 +889,7 @@ export async function downloadReceiptPdf({ order } = {}) {
     // ===== THU GỌN NẾU NỘI DUNG QUÁ DÀI =====
 
     if (
-      getHeight() >
-      maxHeightForWidth()
+      getHeight() > maxHeightForWidth()
     ) {
 
       sheet.classList.add('pdf-compact')
@@ -927,9 +921,9 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     }
 
-    // ============================================
-    // V7: TỰ ĐỘNG TĂNG CỠ CHỮ ĐỂ ĐẦY TRANG GIẤY
-    // ============================================
+    // ========================================
+    // TỰ ĐỘNG TĂNG CỠ CHỮ ĐẦY TRANG GIẤY
+    // ========================================
 
     const isCargo =
       !!sheet.querySelector('.pdf-crc')
@@ -942,19 +936,14 @@ export async function downloadReceiptPdf({ order } = {}) {
       const currentHeight =
         getHeight()
 
-      // Chỉ tăng chữ khi trang giấy còn chỗ.
-
       if (currentHeight < targetHeight) {
 
         const cargoRoot =
           sheet.querySelector('.pdf-crc')
 
         const fontNodes = [
-
           cargoRoot,
-
           ...cargoRoot.querySelectorAll('*'),
-
         ].filter(el =>
 
           el.namespaceURI ===
@@ -969,7 +958,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         )
 
-        // Lưu kích thước gốc trước khi thay đổi.
+        // ===== LƯU KÍCH THƯỚC GỐC =====
 
         const metrics = fontNodes.map(el => {
 
@@ -1022,7 +1011,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         })
 
-        // ===== THAY ĐỔI FONT VÀ KHOẢNG CÁCH =====
+        // ===== TĂNG FONT VÀ KHOẢNG CÁCH =====
 
         const applyScale = (factor) => {
 
@@ -1033,13 +1022,9 @@ export async function downloadReceiptPdf({ order } = {}) {
             if (m.fontSize !== null) {
 
               el.style.setProperty(
-
                 'font-size',
-
                 `${m.fontSize * factor}px`,
-
                 'important'
-
               )
 
             }
@@ -1047,55 +1032,35 @@ export async function downloadReceiptPdf({ order } = {}) {
             if (m.lineHeight !== null) {
 
               el.style.setProperty(
-
                 'line-height',
-
                 `${m.lineHeight * factor}px`,
-
                 'important'
-
               )
 
             }
-
-            // Tăng chiều cao các dòng trong bảng.
 
             if (m.isCell) {
 
               el.style.setProperty(
-
                 'padding-top',
-
                 `${m.paddingTop * factor}px`,
-
                 'important'
-
               )
 
               el.style.setProperty(
-
                 'padding-bottom',
-
                 `${m.paddingBottom * factor}px`,
-
                 'important'
-
               )
 
             }
 
-            // Tăng khoảng trống chữ ký.
-
             if (m.isSignature) {
 
               el.style.setProperty(
-
                 'margin-top',
-
                 `${m.marginTop * factor}px`,
-
                 'important'
-
               )
 
             }
@@ -1104,12 +1069,10 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         }
 
-        // ===== TÌM CỠ CHỮ LỚN NHẤT CÓ THỂ =====
+        // ===== TÌM FONT LỚN NHẤT VỪA TRANG =====
 
         let low = 1
-
         let high = 1.5
-
         let bestScale = 1
 
         for (let i = 0; i < 15; i++) {
@@ -1140,7 +1103,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
         await nextFrame()
 
-        // Kiểm tra lại kích thước sau khi trình duyệt render.
+        // ===== KIỂM TRA KÍCH THƯỚC CUỐI =====
 
         while (
           getHeight() > targetHeight &&
@@ -1225,15 +1188,11 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     }
 
-    // ===== CO VỪA KHỔ LETTER =====
-    // Giữ tỷ lệ ảnh, không kéo giãn chữ.
+    // ===== CO VỪA MỘT TRANG LETTER =====
 
     const ratio = Math.min(
-
       maxW / canvas.width,
-
       maxH / canvas.height
-
     )
 
     const finalW =
@@ -1267,7 +1226,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 
     doc.save(
 
-      'receipt-letter-v7-' +
+      'receipt-letter-v7.1-' +
 
       (order?.code || 'order') +
 
@@ -1278,7 +1237,7 @@ export async function downloadReceiptPdf({ order } = {}) {
   } catch (error) {
 
     console.error(
-      'Receipt PDF V7 Error:',
+      'Receipt PDF V7.1 Error:',
       error
     )
 
