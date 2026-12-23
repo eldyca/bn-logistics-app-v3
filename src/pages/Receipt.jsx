@@ -7,10 +7,10 @@ import { fmt, fdate, num } from '../lib/format'
 import { downloadReceiptPdf } from '../lib/receiptPdf'
 
 // BN LOGISTICS & CARGO INC
-// RECEIPT V7.6
-// REMOVE GOODS DECLARATION COMPLETELY
+// RECEIPT V7.7
+// ORIGINAL + COMPANY COPY
 // CARGO DESCRIPTION ONLY
-// LETTER - COMPACT PRINT
+// ONE PAGE US LETTER
 
 // ===== CSS RECEIPT =====
 
@@ -227,6 +227,49 @@ const RECEIPT_WRAP_CSS = `
     display: none !important;
   }
 
+  /* ===== V7.7: CARGO COPY ===== */
+
+  #receipt-sheet .crc-copy {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    margin: 12px 0 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  #receipt-sheet .crc-copy .rcpt-copydiv {
+    font-size: 12px !important;
+    font-weight: bold !important;
+    margin: 6px 0 !important;
+    text-align: center !important;
+  }
+
+  #receipt-sheet .crc-copy .rcpt-copydiv::before,
+  #receipt-sheet .crc-copy .rcpt-copydiv::after {
+    border-top: 1px dashed #777 !important;
+  }
+
+  #receipt-sheet .crc-copy .rcpt-copymeta {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    border: none !important;
+    margin: 3px 0 !important;
+  }
+
+  #receipt-sheet .crc-copy .rcpt-copymeta td {
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+    padding: 2px !important;
+    border: none !important;
+    vertical-align: top !important;
+  }
+
 `
 
 // ===== CSS IN TRÌNH DUYỆT =====
@@ -373,8 +416,6 @@ const CARGO_PRINT_CSS = `
 
     }
 
-    /* ===== KHÔNG IN KÊ KHAI ===== */
-
     #receipt-sheet .crc .rcpt-decl {
       display: none !important;
     }
@@ -499,7 +540,7 @@ const CARGO_PRINT_CSS = `
       max-height: none !important;
 
       margin: 0 !important;
-      padding: 1mm !important;
+      padding: 0.7mm !important;
 
       border: 1px solid #888 !important;
 
@@ -524,9 +565,9 @@ const CARGO_PRINT_CSS = `
     #receipt-sheet .crc-detail-table td {
 
       font-size: 10pt !important;
-      line-height: 1.12 !important;
+      line-height: 1.1 !important;
 
-      padding: 0.8mm 1.2mm !important;
+      padding: 0.65mm 1.2mm !important;
 
       height: auto !important;
       min-height: 0 !important;
@@ -555,7 +596,7 @@ const CARGO_PRINT_CSS = `
 
       width: 100% !important;
 
-      margin: 1.5mm 0 !important;
+      margin: 1.2mm 0 !important;
 
       border: 1px solid #777 !important;
 
@@ -570,7 +611,7 @@ const CARGO_PRINT_CSS = `
       font-weight: bold !important;
       line-height: 1.08 !important;
 
-      padding: 1.2mm !important;
+      padding: 1mm !important;
 
       border: 1px solid #777 !important;
 
@@ -648,11 +689,11 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-note {
 
-      font-size: 9.5pt !important;
+      font-size: 9pt !important;
       font-weight: bold !important;
       text-align: center !important;
 
-      margin: 2mm 0 0.5mm !important;
+      margin: 1.5mm 0 0.5mm !important;
       line-height: 1.1 !important;
 
     }
@@ -668,16 +709,16 @@ const CARGO_PRINT_CSS = `
 
     }
 
-    /* ===== POLICY ===== */
+    /* ===== POLICY COMPACT ===== */
 
     #receipt-sheet .crc-policy-ttl {
 
-      font-size: 11pt !important;
+      font-size: 10.5pt !important;
       font-weight: bold !important;
       text-align: center !important;
 
       line-height: 1.1 !important;
-      margin: 1.5mm 0 0.5mm !important;
+      margin: 1mm 0 0.5mm !important;
 
       break-after: avoid !important;
 
@@ -692,12 +733,12 @@ const CARGO_PRINT_CSS = `
       height: auto !important;
       min-height: 0 !important;
 
-      font-size: 9pt !important;
-      line-height: 1.12 !important;
+      font-size: 8.5pt !important;
+      line-height: 1.1 !important;
 
       text-align: justify !important;
 
-      margin: 0.7mm 0 !important;
+      margin: 0.5mm 0 !important;
       padding: 0 !important;
 
       overflow: visible !important;
@@ -709,10 +750,10 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-bullet {
 
-      font-size: 9pt !important;
-      line-height: 1.12 !important;
+      font-size: 8.5pt !important;
+      line-height: 1.1 !important;
 
-      margin: 0.3mm 0 !important;
+      margin: 0.2mm 0 !important;
       padding-left: 2mm !important;
 
     }
@@ -723,7 +764,7 @@ const CARGO_PRINT_CSS = `
       font-weight: bold !important;
       text-align: center !important;
 
-      line-height: 1.12 !important;
+      line-height: 1.1 !important;
 
       margin: 1mm 0 0 !important;
 
@@ -734,9 +775,98 @@ const CARGO_PRINT_CSS = `
     #receipt-sheet .crc-msg {
 
       font-size: 9pt !important;
-      line-height: 1.12 !important;
+      line-height: 1.1 !important;
 
-      margin: 0.7mm 0 !important;
+      margin: 0.5mm 0 !important;
+
+    }
+
+    /* ============================= */
+    /* V7.7 - BẢN SAO BÊN DƯỚI       */
+    /* ============================= */
+
+    #receipt-sheet .crc-copy {
+
+      width: 100% !important;
+      max-width: 100% !important;
+
+      margin: 3mm 0 0 !important;
+      padding: 0 !important;
+
+      height: auto !important;
+      min-height: 0 !important;
+
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+
+    }
+
+    #receipt-sheet .crc-copy .rcpt-copydiv {
+
+      display: flex !important;
+      align-items: center !important;
+
+      font-size: 10pt !important;
+      font-weight: bold !important;
+      line-height: 1.1 !important;
+
+      margin: 1mm 0 !important;
+      gap: 3mm !important;
+
+    }
+
+    #receipt-sheet .crc-copy .rcpt-copydiv::before,
+    #receipt-sheet .crc-copy .rcpt-copydiv::after {
+
+      content: "";
+      flex: 1;
+
+      border-top: 1px dashed #777 !important;
+
+    }
+
+    #receipt-sheet .crc-copy .rcpt-copymeta {
+
+      width: 100% !important;
+
+      table-layout: fixed !important;
+      border-collapse: collapse !important;
+
+      border: none !important;
+      margin: 0 0 1mm !important;
+
+    }
+
+    #receipt-sheet .crc-copy .rcpt-copymeta td {
+
+      font-size: 8.5pt !important;
+      line-height: 1.1 !important;
+
+      padding: 0.5mm !important;
+      border: none !important;
+
+    }
+
+    #receipt-sheet .crc-copy .crc-detail-table td {
+
+      font-size: 9.5pt !important;
+      line-height: 1.1 !important;
+
+      padding: 0.6mm 1mm !important;
+
+    }
+
+    #receipt-sheet .crc-copy .crc-grand-table td {
+
+      font-size: 11pt !important;
+      padding: 1mm !important;
+
+    }
+
+    #receipt-sheet .crc-copy
+    .crc-signs .rcpt-sigline {
+
+      margin: 6mm auto 1mm !important;
 
     }
 
@@ -828,11 +958,8 @@ function Line({ k, v }) {
 
   return (
     <div className="rcpt-line">
-
       <span className="lk">{k}:</span>{' '}
-
       <span className="lv">{v ?? ''}</span>
-
     </div>
   )
 
@@ -902,12 +1029,10 @@ function Parties({
       </colgroup>
 
       <thead>
-
         <tr>
           <th>SENDER (Người gửi)</th>
           <th>RECIPIENT (Người nhận)</th>
         </tr>
-
       </thead>
 
       <tbody>
@@ -1125,6 +1250,7 @@ function Barcode({ value }) {
       className="crc-barcode"
     />
   )
+
 }
 
 // ===== KIỂM TRA DỮ LIỆU SỐ =====
@@ -1181,10 +1307,8 @@ function cargoAmounts(c, items) {
         ? freight / weight
         : null
 
-  // =====================================
   // GIỮ DỮ LIỆU KÊ KHAI ĐỂ TÍNH TIỀN HÀNG
   // KHÔNG HIỂN THỊ BẢNG KÊ KHAI
-  // =====================================
 
   const declared =
     Array.isArray(c.items) &&
@@ -1218,8 +1342,7 @@ function cargoAmounts(c, items) {
         : null
     )
 
-  // ===== TỔNG TIỀN THANH TOÁN =====
-  // TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
+  // TỔNG = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
   // KHÔNG CỘNG GIÁ TRỊ HÀNG HOÁ
 
   const grandTotal =
@@ -1242,7 +1365,9 @@ function cargoAmounts(c, items) {
 
 }
 
-// ===== BIÊN NHẬN GỬI HÀNG =====
+// ======================================
+// V7.7: BIÊN NHẬN GỬI HÀNG + BẢN SAO
+// ======================================
 
 function CargoReceipt({ order, recvAddr }) {
 
@@ -1260,8 +1385,6 @@ function CargoReceipt({ order, recvAddr }) {
     insurance,
     grandTotal,
   } = cargoAmounts(c, items)
-
-  // ===== CHỈ LẤY MÔ TẢ HÀNG HOÁ =====
 
   const cargoDescription =
     String(c.desc || '').trim()
@@ -1287,11 +1410,241 @@ function CargoReceipt({ order, recvAddr }) {
       .split(' - ')[0]
       .trim()
 
+  // =========================================
+  // DÙNG CHUNG THÔNG TIN CHO BẢN CHÍNH VÀ COPY
+  // ĐẢM BẢO HAI BẢN LUÔN GIỐNG NHAU
+  // =========================================
+
+  const renderDetails = () => (
+
+    <div className="crc-rows">
+
+      <table className="crc-detail-table">
+
+        <colgroup>
+          <col style={{ width: '25%' }} />
+          <col style={{ width: '25%' }} />
+          <col style={{ width: '50%' }} />
+        </colgroup>
+
+        <tbody>
+
+          {/* ===== NGƯỜI GỬI ===== */}
+
+          <tr>
+
+            <td colSpan={2}>
+              Người gửi:{' '}
+              <b>{show(shipper)}</b>
+            </td>
+
+            <td>
+              Số ĐT:{' '}
+              <b>{show(order.sender.phone)}</b>
+            </td>
+
+          </tr>
+
+          {/* ===== NGƯỜI NHẬN ===== */}
+
+          <tr>
+
+            <td colSpan={2}>
+              Người nhận:{' '}
+              <b>{show(consignee)}</b>
+            </td>
+
+            <td>
+              Số ĐT:{' '}
+              <b>{show(order.ben.phone)}</b>
+            </td>
+
+          </tr>
+
+          {/* ===== ĐỊA CHỈ ===== */}
+
+          <tr>
+
+            <td colSpan={3}>
+              Địa chỉ:{' '}
+              <b>{show(recvAddr)}</b>
+            </td>
+
+          </tr>
+
+          {/* ===== MÔ TẢ HÀNG HOÁ ===== */}
+
+          <tr>
+
+            <td colSpan={3}>
+
+              Mô tả hàng hoá:{' '}
+
+              <b>
+                {cargoDescription || '—'}
+              </b>
+
+            </td>
+
+          </tr>
+
+          {/* ===== DỊCH VỤ / THANH TOÁN ===== */}
+
+          <tr>
+
+            <td colSpan={2}>
+              Loại dịch vụ:{' '}
+              <b>{show(serviceText)}</b>
+            </td>
+
+            <td>
+              Hình thức thanh toán:{' '}
+              <b>{show(c.pay)}</b>
+            </td>
+
+          </tr>
+
+          {/* ===== SỐ KIỆN / TRỌNG LƯỢNG ===== */}
+
+          <tr>
+
+            <td>
+              Số kiện:{' '}
+              <b>{show(c.pieces)}</b>
+            </td>
+
+            <td>
+              Giá cước/lbs:{' '}
+              <b>{usd(rate)}</b>
+            </td>
+
+            <td>
+              Trọng lượng (lbs):{' '}
+              <b>{show(weight)}</b>
+            </td>
+
+          </tr>
+
+          {/* ===== TIỀN CƯỚC / PHỤ PHÍ ===== */}
+
+          <tr>
+
+            <td colSpan={2}>
+              Tiền cước:{' '}
+              <b>{usd(freight)}</b>
+            </td>
+
+            <td>
+              Phụ phí:{' '}
+              <b>{usd(surcharge)}</b>
+            </td>
+
+          </tr>
+
+          {/* ===== TIỀN HÀNG / BẢO HIỂM ===== */}
+
+          <tr>
+
+            <td colSpan={2}>
+              Tiền hàng:{' '}
+              <b>{usd(declared)}</b>
+            </td>
+
+            <td>
+              Bảo hiểm:{' '}
+              <b>{usd(insurance)}</b>
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+      {/* KHÔNG HIỂN THỊ BẢNG KÊ KHAI */}
+
+      {/* ===== TỔNG TIỀN THANH TOÁN ===== */}
+
+      <table className="crc-grand-table">
+
+        <colgroup>
+          <col style={{ width: '64%' }} />
+          <col style={{ width: '36%' }} />
+        </colgroup>
+
+        <tbody>
+
+          <tr>
+
+            <td>
+              TỔNG TIỀN THANH TOÁN
+            </td>
+
+            <td>
+              {usd(grandTotal)}
+              {grandTotal !== null ? ' USD' : ''}
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+      {/* ===== TIN NHẮN ===== */}
+
+      {c.allowMsg && (c.msg || '').trim() ? (
+
+        <div className="crc-msg">
+
+          <b>Tin nhắn cho người nhận:</b>{' '}
+          {c.msg}
+
+        </div>
+
+      ) : null}
+
+      {/* ===== CHỮ KÝ ===== */}
+
+      <table className="rcpt-signs crc-signs">
+
+        <tbody>
+
+          <tr>
+
+            <td>
+
+              <div className="rcpt-sigline" />
+
+              Chữ ký khách hàng
+
+            </td>
+
+            <td>
+
+              <div className="rcpt-sigline" />
+
+              Chữ ký nhân viên
+
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  )
+
   return (
 
     <div className="crc">
 
-      {/* ===== HEADER ===== */}
+      {/* ====================== */}
+      {/* HEADER BẢN CHÍNH       */}
+      {/* ====================== */}
 
       <div className="crc-head">
 
@@ -1326,267 +1679,19 @@ function CargoReceipt({ order, recvAddr }) {
           </div>
 
           <div className="crc-emp">
-            Nhân viên nhận đơn: {order.employee || '—'}
+
+            Nhân viên nhận đơn:{' '}
+            {order.employee || '—'}
+
           </div>
 
         </div>
 
       </div>
 
-      <div className="crc-rows">
+      {/* ===== THÔNG TIN BẢN CHÍNH ===== */}
 
-        {/* ===== THÔNG TIN RECEIPT ===== */}
-
-        <table className="crc-detail-table">
-
-          <colgroup>
-            <col style={{ width: '25%' }} />
-            <col style={{ width: '25%' }} />
-            <col style={{ width: '50%' }} />
-          </colgroup>
-
-          <tbody>
-
-            {/* ===== NGƯỜI GỬI ===== */}
-
-            <tr>
-
-              <td colSpan={2}>
-
-                Người gửi:{' '}
-                <b>{show(shipper)}</b>
-
-              </td>
-
-              <td>
-
-                Số ĐT:{' '}
-                <b>{show(order.sender.phone)}</b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== NGƯỜI NHẬN ===== */}
-
-            <tr>
-
-              <td colSpan={2}>
-
-                Người nhận:{' '}
-                <b>{show(consignee)}</b>
-
-              </td>
-
-              <td>
-
-                Số ĐT:{' '}
-                <b>{show(order.ben.phone)}</b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== ĐỊA CHỈ ===== */}
-
-            <tr>
-
-              <td colSpan={3}>
-
-                Địa chỉ:{' '}
-                <b>{show(recvAddr)}</b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== MÔ TẢ HÀNG HOÁ ===== */}
-
-            <tr>
-
-              <td colSpan={3}>
-
-                Mô tả hàng hoá:{' '}
-
-                <b>
-                  {cargoDescription || '—'}
-                </b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== DỊCH VỤ / THANH TOÁN ===== */}
-
-            <tr>
-
-              <td colSpan={2}>
-
-                Loại dịch vụ:{' '}
-                <b>{show(serviceText)}</b>
-
-              </td>
-
-              <td>
-
-                Hình thức thanh toán:{' '}
-                <b>{show(c.pay)}</b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== SỐ KIỆN / TRỌNG LƯỢNG ===== */}
-
-            <tr>
-
-              <td>
-
-                Số kiện:{' '}
-                <b>{show(c.pieces)}</b>
-
-              </td>
-
-              <td>
-
-                Giá cước/lbs:{' '}
-                <b>{usd(rate)}</b>
-
-              </td>
-
-              <td>
-
-                Trọng lượng (lbs):{' '}
-                <b>{show(weight)}</b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== TIỀN CƯỚC / PHỤ PHÍ ===== */}
-
-            <tr>
-
-              <td colSpan={2}>
-
-                Tiền cước:{' '}
-                <b>{usd(freight)}</b>
-
-              </td>
-
-              <td>
-
-                Phụ phí:{' '}
-                <b>{usd(surcharge)}</b>
-
-              </td>
-
-            </tr>
-
-            {/* ===== TIỀN HÀNG / BẢO HIỂM ===== */}
-
-            <tr>
-
-              <td colSpan={2}>
-
-                Tiền hàng:{' '}
-                <b>{usd(declared)}</b>
-
-              </td>
-
-              <td>
-
-                Bảo hiểm:{' '}
-                <b>{usd(insurance)}</b>
-
-              </td>
-
-            </tr>
-
-          </tbody>
-
-        </table>
-
-        {/* ================================= */}
-        {/* V7.6 ĐÃ XÓA BẢNG KÊ KHAI HÀNG HOÁ */}
-        {/* KHÔNG XÓA DỮ LIỆU TRONG HỆ THỐNG  */}
-        {/* ================================= */}
-
-        {/* ===== TỔNG TIỀN THANH TOÁN ===== */}
-
-        <table className="crc-grand-table">
-
-          <colgroup>
-            <col style={{ width: '64%' }} />
-            <col style={{ width: '36%' }} />
-          </colgroup>
-
-          <tbody>
-
-            <tr>
-
-              <td>
-                TỔNG TIỀN THANH TOÁN
-              </td>
-
-              <td>
-
-                {usd(grandTotal)}
-                {grandTotal !== null ? ' USD' : ''}
-
-              </td>
-
-            </tr>
-
-          </tbody>
-
-        </table>
-
-        {/* ===== TIN NHẮN ===== */}
-
-        {c.allowMsg && (c.msg || '').trim() ? (
-
-          <div className="crc-msg">
-
-            <b>Tin nhắn cho người nhận:</b>{' '}
-
-            {c.msg}
-
-          </div>
-
-        ) : null}
-
-        {/* ===== CHỮ KÝ ===== */}
-
-        <table className="rcpt-signs crc-signs">
-
-          <tbody>
-
-            <tr>
-
-              <td>
-
-                <div className="rcpt-sigline" />
-
-                Chữ ký khách hàng
-
-              </td>
-
-              <td>
-
-                <div className="rcpt-sigline" />
-
-                Chữ ký nhân viên
-
-              </td>
-
-            </tr>
-
-          </tbody>
-
-        </table>
-
-      </div>
+      {renderDetails()}
 
       {/* ===== LƯU Ý ===== */}
 
@@ -1640,9 +1745,62 @@ function CargoReceipt({ order, recvAddr }) {
 
       </div>
 
+      {/* ================================== */}
+      {/* V7.7: COPY / BẢN SAO LƯU CÔNG TY    */}
+      {/* KHÔNG LẶP BARCODE VÀ POLICY         */}
+      {/* ================================== */}
+
+      <div className="crc-copy">
+
+        <div className="rcpt-copydiv">
+
+          COPY / BẢN SAO
+
+        </div>
+
+        <table className="rcpt-copymeta">
+
+          <colgroup>
+            <col style={{ width: '40%' }} />
+            <col style={{ width: '28%' }} />
+            <col style={{ width: '32%' }} />
+          </colgroup>
+
+          <tbody>
+
+            <tr>
+
+              <td>
+                <b>Mã đơn:</b>{' '}
+                {order.code}
+              </td>
+
+              <td>
+                <b>Ngày:</b>{' '}
+                {fdate(order.createdAt)}
+              </td>
+
+              <td>
+                <b>Nhân viên:</b>{' '}
+                {order.employee || '—'}
+              </td>
+
+            </tr>
+
+          </tbody>
+
+        </table>
+
+        {/* ===== THÔNG TIN BẢN SAO ===== */}
+
+        {renderDetails()}
+
+      </div>
+
     </div>
 
   )
+
 }
 
 // ===== CHỮ KÝ GỬI TIỀN =====
@@ -1796,7 +1954,7 @@ export default function Receipt() {
         onClick={() => window.print()}
         title={
           isCargo
-            ? 'In trực tiếp Letter - V7.6'
+            ? 'In trực tiếp Letter - V7.7 Original + Copy'
             : 'In biên nhận bằng trình duyệt'
         }
       >
@@ -1913,7 +2071,7 @@ export default function Receipt() {
 
           </div>
 
-          {/* ===== BẢN SAO ===== */}
+          {/* ===== BẢN SAO GỬI TIỀN ===== */}
 
           <div className="rcpt-copydiv">
 
