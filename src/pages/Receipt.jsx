@@ -7,9 +7,10 @@ import { fmt, fdate, num } from '../lib/format'
 import { downloadReceiptPdf } from '../lib/receiptPdf'
 
 // BN LOGISTICS & CARGO INC
-// RECEIPT V7.8
+// RECEIPT V7.9
 // ORIGINAL + COMPANY COPY
-// COMPACT ONE PAGE US LETTER
+// FULL PAGE US LETTER
+// BROWSER PRINT
 
 // ===== CSS RECEIPT =====
 
@@ -271,9 +272,9 @@ const RECEIPT_WRAP_CSS = `
 
 `
 
-// ========================================
-// V7.8 - CSS IN GỌN MỘT TRANG US LETTER
-// ========================================
+// ===========================================
+// V7.9 - FULL PAGE LETTER - BROWSER PRINT
+// ===========================================
 
 const CARGO_PRINT_CSS = `
 
@@ -284,7 +285,7 @@ const CARGO_PRINT_CSS = `
       margin: 8mm;
     }
 
-    /* RESET TOÀN BỘ KHUNG BAO NGOÀI */
+    /* RESET KHUNG BAO NGOÀI */
 
     html,
     body,
@@ -395,7 +396,7 @@ const CARGO_PRINT_CSS = `
 
     }
 
-    /* BỐ CỤC COMPACT */
+    /* V7.9 - TĂNG FONT CHỮ */
 
     #receipt-sheet .crc {
 
@@ -415,8 +416,8 @@ const CARGO_PRINT_CSS = `
       overflow: visible !important;
 
       font-family: "Times New Roman", serif !important;
-      font-size: 8.5pt !important;
-      line-height: 1.05 !important;
+      font-size: 10pt !important;
+      line-height: 1.12 !important;
 
     }
 
@@ -437,7 +438,7 @@ const CARGO_PRINT_CSS = `
         minmax(0, 1fr) !important;
 
       align-items: start !important;
-      gap: 2mm !important;
+      gap: 3mm !important;
 
       width: 100% !important;
       max-width: 100% !important;
@@ -445,7 +446,7 @@ const CARGO_PRINT_CSS = `
       height: auto !important;
       min-height: 0 !important;
 
-      margin: 0 0 1mm !important;
+      margin: 0 0 2mm !important;
       padding: 0 !important;
 
       position: static !important;
@@ -473,19 +474,19 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-co-name {
 
-      font-size: 12pt !important;
+      font-size: 14pt !important;
       font-weight: bold !important;
-      line-height: 1.05 !important;
+      line-height: 1.1 !important;
 
-      margin: 0 0 0.5mm !important;
+      margin: 0 0 1mm !important;
       padding: 0 !important;
 
     }
 
     #receipt-sheet .crc-co-addr {
 
-      font-size: 7.5pt !important;
-      line-height: 1.05 !important;
+      font-size: 9pt !important;
+      line-height: 1.1 !important;
       margin: 0 !important;
 
     }
@@ -501,13 +502,13 @@ const CARGO_PRINT_CSS = `
       display: block !important;
 
       width: 100% !important;
-      max-width: 55mm !important;
+      max-width: 60mm !important;
 
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
 
-      margin: 0 0 0.5mm auto !important;
+      margin: 0 0 1mm auto !important;
       padding: 0 !important;
 
       overflow: visible !important;
@@ -516,9 +517,9 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-code {
 
-      font-size: 9pt !important;
+      font-size: 11pt !important;
       font-weight: bold !important;
-      line-height: 1.05 !important;
+      line-height: 1.1 !important;
       margin: 0 !important;
 
     }
@@ -526,8 +527,8 @@ const CARGO_PRINT_CSS = `
     #receipt-sheet .crc-date,
     #receipt-sheet .crc-emp {
 
-      font-size: 7.5pt !important;
-      line-height: 1.05 !important;
+      font-size: 9pt !important;
+      line-height: 1.1 !important;
       margin: 0 !important;
 
     }
@@ -546,7 +547,7 @@ const CARGO_PRINT_CSS = `
       max-height: none !important;
 
       margin: 0 !important;
-      padding: 0.3mm !important;
+      padding: 0.5mm !important;
 
       border: 0.5px solid #888 !important;
 
@@ -569,13 +570,15 @@ const CARGO_PRINT_CSS = `
 
     }
 
+    /* TĂNG CHIỀU CAO CÁC DÒNG */
+
     #receipt-sheet .crc-detail-table td,
     #receipt-sheet .crc-copy .crc-detail-table td {
 
-      font-size: 8.5pt !important;
-      line-height: 1.05 !important;
+      font-size: 10pt !important;
+      line-height: 1.12 !important;
 
-      padding: 0.35mm 0.8mm !important;
+      padding: 0.8mm 1.2mm !important;
 
       height: auto !important;
       min-height: 0 !important;
@@ -604,7 +607,7 @@ const CARGO_PRINT_CSS = `
 
       width: 100% !important;
 
-      margin: 0.7mm 0 !important;
+      margin: 1.2mm 0 !important;
 
       border: 0.5px solid #777 !important;
 
@@ -616,11 +619,11 @@ const CARGO_PRINT_CSS = `
     #receipt-sheet .crc-grand-table td,
     #receipt-sheet .crc-copy .crc-grand-table td {
 
-      font-size: 10pt !important;
+      font-size: 12pt !important;
       font-weight: bold !important;
-      line-height: 1.05 !important;
+      line-height: 1.1 !important;
 
-      padding: 0.7mm !important;
+      padding: 1.2mm !important;
 
       border: 0.5px solid #777 !important;
 
@@ -669,16 +672,18 @@ const CARGO_PRINT_CSS = `
       min-height: 0 !important;
       max-height: none !important;
 
-      padding: 0 2mm 0.5mm !important;
+      padding: 0 3mm 1.5mm !important;
       border: none !important;
 
-      font-size: 8pt !important;
-      line-height: 1 !important;
+      font-size: 9pt !important;
+      line-height: 1.1 !important;
 
       text-align: center !important;
       vertical-align: bottom !important;
 
     }
+
+    /* V7.9 - CHỪA 12MM ĐỂ KÝ TÊN */
 
     #receipt-sheet .crc-signs .rcpt-sigline,
     #receipt-sheet .crc-copy
@@ -690,7 +695,7 @@ const CARGO_PRINT_CSS = `
       min-height: 0 !important;
       max-height: 0 !important;
 
-      margin: 5mm auto 0.5mm !important;
+      margin: 12mm auto 1mm !important;
       padding: 0 !important;
 
       border: none !important;
@@ -702,36 +707,36 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-note {
 
-      font-size: 8pt !important;
+      font-size: 10pt !important;
       font-weight: bold !important;
       text-align: center !important;
 
-      margin: 0.8mm 0 0.3mm !important;
-      line-height: 1.05 !important;
+      margin: 2mm 0 1mm !important;
+      line-height: 1.1 !important;
 
     }
 
     #receipt-sheet .crc-note-sub {
 
-      font-size: 7.5pt !important;
+      font-size: 8.5pt !important;
       font-style: italic !important;
       text-align: center !important;
 
-      margin: 0.3mm 0 !important;
-      line-height: 1.05 !important;
+      margin: 0.5mm 0 !important;
+      line-height: 1.1 !important;
 
     }
 
-    /* POLICY COMPACT */
+    /* V7.9 - POLICY CHỮ LỚN HƠN */
 
     #receipt-sheet .crc-policy-ttl {
 
-      font-size: 9pt !important;
+      font-size: 11pt !important;
       font-weight: bold !important;
       text-align: center !important;
 
-      line-height: 1.05 !important;
-      margin: 0.5mm 0 !important;
+      line-height: 1.1 !important;
+      margin: 1.5mm 0 1mm !important;
 
       break-after: avoid !important;
 
@@ -745,13 +750,14 @@ const CARGO_PRINT_CSS = `
 
       height: auto !important;
       min-height: 0 !important;
+      max-height: none !important;
 
-      font-size: 7.5pt !important;
-      line-height: 1.08 !important;
+      font-size: 9pt !important;
+      line-height: 1.12 !important;
 
       text-align: justify !important;
 
-      margin: 0.3mm 0 !important;
+      margin: 0.6mm 0 !important;
       padding: 0 !important;
 
       overflow: visible !important;
@@ -763,23 +769,23 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-bullet {
 
-      font-size: 7.5pt !important;
-      line-height: 1.08 !important;
+      font-size: 9pt !important;
+      line-height: 1.12 !important;
 
-      margin: 0.1mm 0 !important;
-      padding-left: 1.5mm !important;
+      margin: 0.35mm 0 !important;
+      padding-left: 2mm !important;
 
     }
 
     #receipt-sheet .crc-cert {
 
-      font-size: 7.5pt !important;
+      font-size: 8.5pt !important;
       font-weight: bold !important;
       text-align: center !important;
 
-      line-height: 1.05 !important;
+      line-height: 1.12 !important;
 
-      margin: 0.5mm 0 !important;
+      margin: 1mm 0 !important;
 
       break-inside: avoid !important;
 
@@ -787,15 +793,15 @@ const CARGO_PRINT_CSS = `
 
     #receipt-sheet .crc-msg {
 
-      font-size: 8pt !important;
-      line-height: 1.05 !important;
+      font-size: 9pt !important;
+      line-height: 1.12 !important;
 
-      margin: 0.3mm 0 !important;
+      margin: 0.5mm 0 !important;
 
     }
 
     /* ================================= */
-    /* V7.8 - COPY COMPACT CÙNG MỘT TRANG */
+    /* V7.9 - COPY FULL SIZE              */
     /* ================================= */
 
     #receipt-sheet .crc-copy {
@@ -803,7 +809,7 @@ const CARGO_PRINT_CSS = `
       width: 100% !important;
       max-width: 100% !important;
 
-      margin: 2mm 0 0 !important;
+      margin: 4mm 0 0 !important;
       padding: 0 !important;
 
       height: auto !important;
@@ -826,12 +832,12 @@ const CARGO_PRINT_CSS = `
       display: flex !important;
       align-items: center !important;
 
-      font-size: 9pt !important;
+      font-size: 11pt !important;
       font-weight: bold !important;
-      line-height: 1 !important;
+      line-height: 1.1 !important;
 
-      margin: 0.7mm 0 !important;
-      gap: 2mm !important;
+      margin: 1.5mm 0 !important;
+      gap: 3mm !important;
 
     }
 
@@ -853,16 +859,16 @@ const CARGO_PRINT_CSS = `
       border-collapse: collapse !important;
 
       border: none !important;
-      margin: 0 0 0.5mm !important;
+      margin: 0 0 1mm !important;
 
     }
 
     #receipt-sheet .crc-copy .rcpt-copymeta td {
 
-      font-size: 7.5pt !important;
-      line-height: 1.05 !important;
+      font-size: 9pt !important;
+      line-height: 1.1 !important;
 
-      padding: 0.3mm !important;
+      padding: 0.5mm !important;
       border: none !important;
 
     }
@@ -1375,9 +1381,9 @@ function cargoAmounts(c, items) {
 
 }
 
-// ======================================
-// V7.8 - BIÊN NHẬN GỬI HÀNG + BẢN SAO
-// ======================================
+// ==========================================
+// V7.9 - BIÊN NHẬN GỬI HÀNG + BẢN SAO
+// ==========================================
 
 function CargoReceipt({ order, recvAddr }) {
 
@@ -1960,7 +1966,7 @@ export default function Receipt() {
         onClick={() => window.print()}
         title={
           isCargo
-            ? 'In Letter - V7.8 Compact One Page'
+            ? 'In Letter - V7.9 Full Page'
             : 'In biên nhận bằng trình duyệt'
         }
       >
