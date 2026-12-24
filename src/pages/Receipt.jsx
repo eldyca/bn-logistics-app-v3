@@ -8,11 +8,11 @@ import { downloadReceiptPdf } from '../lib/receiptPdf'
 
 // ============================================
 // BN LOGISTICS & CARGO INC
-// RECEIPT V8.2
-// AUTO FIT US LETTER
+// RECEIPT V8.3
+// ONE PAGE US LETTER
+// AUTO FIT BROWSER PRINT
+// REMOVE ALL 4 CARGO SIGNATURE LINES
 // ORIGINAL + POLICY + COMPANY COPY
-// COMPACT SIGNATURE - 3MM
-// IPHONE / IPAD / DESKTOP
 // ============================================
 
 // ===== CSS HIỂN THỊ RECEIPT =====
@@ -23,12 +23,16 @@ const RECEIPT_WRAP_CSS = `
   #receipt-sheet .crc-detail-table,
   #receipt-sheet .crc-fee-table,
   #receipt-sheet .crc-grand-table {
+
     width: 100% !important;
     max-width: 100% !important;
+
     table-layout: fixed !important;
     border-collapse: collapse !important;
     border-spacing: 0 !important;
+
     border: 1px solid #000 !important;
+
   }
 
   #receipt-sheet .rcpt-grid th,
@@ -38,283 +42,434 @@ const RECEIPT_WRAP_CSS = `
   #receipt-sheet .crc-fee-table th,
   #receipt-sheet .crc-fee-table td,
   #receipt-sheet .crc-grand-table td {
+
     border: 1px solid #000 !important;
+
     box-sizing: border-box !important;
+
     min-width: 0 !important;
+
     height: auto !important;
     max-height: none !important;
+
     padding: 5px 6px !important;
+
     vertical-align: top !important;
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
     word-break: normal !important;
+
     line-height: 1.3 !important;
+
   }
 
   #receipt-sheet .rcpt-grid th,
   #receipt-sheet .rcpt-grid td {
+
     width: 50% !important;
+
   }
 
   #receipt-sheet .rcpt-grid tr {
+
     height: auto !important;
     max-height: none !important;
+
   }
 
   #receipt-sheet .rcpt-grid th,
   #receipt-sheet .crc-detail-table th,
   #receipt-sheet .crc-fee-table th {
+
     text-align: center !important;
+
     background: transparent !important;
+
     color: #000 !important;
+
   }
 
   #receipt-sheet .rcpt-line {
+
     display: block !important;
+
     box-sizing: border-box !important;
+
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
     word-break: normal !important;
+
     height: auto !important;
     max-height: none !important;
+
     line-height: 1.4 !important;
+
   }
 
   #receipt-sheet .rcpt-line .lk,
   #receipt-sheet .rcpt-line .lv {
+
     display: inline !important;
+
     white-space: pre-wrap !important;
     overflow-wrap: anywhere !important;
     word-break: normal !important;
+
   }
 
   #receipt-sheet .rcpt-metarow td,
   #receipt-sheet .rcpt-copymeta td {
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
     word-break: normal !important;
+
     height: auto !important;
+
   }
 
   #receipt-sheet .crc-head {
+
     display: grid !important;
+
     grid-template-columns:
       minmax(0, 1fr)
       minmax(0, 1fr) !important;
+
     gap: 12px !important;
+
     align-items: start !important;
+
   }
 
   #receipt-sheet .crc-co,
   #receipt-sheet .crc-head-right {
+
     min-width: 0 !important;
+
     width: auto !important;
     max-width: 100% !important;
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
+
   }
 
   #receipt-sheet .crc-co-name,
   #receipt-sheet .crc-code,
   #receipt-sheet .crc-emp {
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
+
   }
 
   #receipt-sheet .crc-barcode {
+
     display: block !important;
+
     width: 100% !important;
     max-width: 100% !important;
+
     height: auto !important;
+
     margin-left: auto !important;
+
   }
 
   #receipt-sheet .crc-rows {
+
     border: 0.75px solid #555 !important;
+
     box-sizing: border-box !important;
+
     min-width: 0 !important;
+
     height: auto !important;
+
   }
 
   #receipt-sheet .crc-detail-table,
   #receipt-sheet .crc-fee-table {
+
     margin: 8px 0 !important;
+
   }
 
   #receipt-sheet .crc-detail-table td,
   #receipt-sheet .crc-fee-table td {
+
     width: auto !important;
+
   }
 
   #receipt-sheet .crc-detail-table td {
+
     text-align: left !important;
+
     vertical-align: middle !important;
+
   }
 
   #receipt-sheet .crc-fee-table td:last-child,
   #receipt-sheet .crc-grand-table td:last-child {
+
     text-align: right !important;
+
   }
 
   #receipt-sheet .crc-fee-grand td {
+
     font-weight: bold !important;
+
     border-top: 0.75px solid #555 !important;
+
   }
 
   #receipt-sheet .crc-grand-table {
+
     margin: 10px 0 !important;
+
     border: 0.75px solid #555 !important;
+
   }
 
   #receipt-sheet .crc-grand-table td {
+
     font-weight: bold !important;
+
     font-size: 1.2em !important;
+
     padding: 8px !important;
+
     vertical-align: middle !important;
+
     border: 0.75px solid #555 !important;
+
   }
 
   #receipt-sheet .crc-detail-table,
   #receipt-sheet .crc-detail-table td,
   #receipt-sheet .crc-detail-table th {
+
     border: 0.5px solid #666 !important;
+
   }
 
   #receipt-sheet .crc-signs,
   #receipt-sheet .rcpt-signs {
+
     table-layout: fixed !important;
+
     width: 100% !important;
+
   }
 
   #receipt-sheet .rcpt-signs td {
+
     width: 50% !important;
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
+
   }
+
+  /* GIỮ ĐƯỜNG KÝ CHO RECEIPT GỬI TIỀN */
 
   #receipt-sheet .rcpt-sigline {
+
     border-top: 1px solid #000 !important;
     border-bottom: 0 !important;
+
   }
 
-  /* V8.2 - THU NHỎ CHỮ KÝ GỬI HÀNG */
+  /* ==================================== */
+  /* V8.3 - XÓA 4 ĐƯỜNG GẠCH CHỮ KÝ     */
+  /* CHỈ ÁP DỤNG CHO GỬI HÀNG            */
+  /* ==================================== */
+
+  #receipt-sheet .crc .rcpt-sigline {
+
+    display: none !important;
+
+    height: 0 !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    border: none !important;
+
+  }
 
   #receipt-sheet .crc .crc-signs,
   #receipt-sheet .crc .crc-signs tbody,
   #receipt-sheet .crc .crc-signs tr {
+
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
+
     margin: 0 !important;
     padding: 0 !important;
+
+    border: none !important;
+
   }
 
   #receipt-sheet .crc .crc-signs td {
+
+    width: 50% !important;
+
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
+
     padding: 3mm 2mm 1mm !important;
+
     text-align: center !important;
+
     vertical-align: bottom !important;
+
     border: none !important;
+
   }
 
-  #receipt-sheet .crc .crc-signs .rcpt-sigline {
-    width: 75% !important;
-    height: 0 !important;
-    min-height: 0 !important;
-    max-height: 0 !important;
-    margin: 0 auto 1mm !important;
-    padding: 0 !important;
+  #receipt-sheet .crc .crc-signs td::before,
+  #receipt-sheet .crc .crc-signs td::after {
+
+    content: none !important;
+
+    display: none !important;
+
     border: none !important;
-    border-top: 1px solid #555 !important;
+
   }
 
   #receipt-sheet .rcpt-copydiv {
+
     display: flex !important;
+
     align-items: center !important;
+
     gap: 8px !important;
+
     border: 0 !important;
+
     white-space: normal !important;
+
   }
 
   #receipt-sheet .rcpt-copydiv::before,
   #receipt-sheet .rcpt-copydiv::after {
+
     content: "";
+
     flex: 1;
+
     border-top: 1px solid #000 !important;
+
   }
 
   #receipt-sheet .crc-row > span,
   #receipt-sheet .crc-full,
   #receipt-sheet .crc-total,
   #receipt-sheet .crc-msg {
+
     min-width: 0 !important;
+
     white-space: normal !important;
     overflow-wrap: anywhere !important;
+
   }
 
-  /* KHÔNG HIỂN THỊ KÊ KHAI */
+  /* KHÔNG HIỂN THỊ BẢNG KÊ KHAI */
 
   #receipt-sheet .crc .rcpt-decl {
+
     display: none !important;
+
   }
 
   /* COPY / BẢN SAO */
 
   #receipt-sheet .crc-copy {
+
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+
     height: auto !important;
+
     margin: 8px 0 0 !important;
     padding: 0 !important;
+
     box-sizing: border-box !important;
+
   }
 
   #receipt-sheet .crc-copy .rcpt-copydiv {
+
     font-size: 12px !important;
+
     font-weight: bold !important;
+
     margin: 4px 0 !important;
+
     text-align: center !important;
+
   }
 
   #receipt-sheet .crc-copy .rcpt-copydiv::before,
   #receipt-sheet .crc-copy .rcpt-copydiv::after {
+
     border-top: 1px dashed #777 !important;
+
   }
 
   #receipt-sheet .crc-copy .rcpt-copymeta {
+
     width: 100% !important;
     max-width: 100% !important;
+
     table-layout: fixed !important;
     border-collapse: collapse !important;
+
     border: none !important;
+
     margin: 3px 0 !important;
+
   }
 
   #receipt-sheet .crc-copy .rcpt-copymeta td {
+
     font-size: 11px !important;
+
     line-height: 1.1 !important;
+
     padding: 2px !important;
+
     border: none !important;
+
     vertical-align: top !important;
+
   }
 
 `
 
 // ============================================
-// V8.2 - AUTO FIT PRINT LAYOUT
+// V8.3 - AUTO FIT PRINT LAYOUT
 // ============================================
 
 const CARGO_LAYOUT_CSS = `
 
   #receipt-sheet {
 
-    --bn-fit: 0.78;
+    --bn-fit: 0.85;
     --bn-print-width: 7.15in;
 
     display: block !important;
@@ -338,13 +493,16 @@ const CARGO_LAYOUT_CSS = `
     transform: none !important;
     translate: none !important;
     scale: none !important;
+
     zoom: 1 !important;
 
     contain: none !important;
+
     clip: auto !important;
     clip-path: none !important;
 
     border: none !important;
+
     box-shadow: none !important;
 
     background: #fff !important;
@@ -372,6 +530,7 @@ const CARGO_LAYOUT_CSS = `
   #receipt-sheet#receipt-sheet .crc {
 
     display: flow-root !important;
+
     position: static !important;
 
     width: 100% !important;
@@ -390,8 +549,10 @@ const CARGO_LAYOUT_CSS = `
     overflow: visible !important;
 
     font-family: "Times New Roman", serif !important;
+
     font-size: calc(10pt * var(--bn-fit)) !important;
-    line-height: 1.1 !important;
+
+    line-height: 1.08 !important;
 
     letter-spacing: normal !important;
 
@@ -405,7 +566,7 @@ const CARGO_LAYOUT_CSS = `
 
   }
 
-  /* RESET CÁC BẢNG KHI IN */
+  /* RESET TABLE */
 
   #receipt-sheet#receipt-sheet .crc table {
 
@@ -419,6 +580,7 @@ const CARGO_LAYOUT_CSS = `
     max-height: none !important;
 
     table-layout: fixed !important;
+
     border-collapse: collapse !important;
     border-spacing: 0 !important;
 
@@ -460,26 +622,32 @@ const CARGO_LAYOUT_CSS = `
   }
 
   #receipt-sheet .crc colgroup {
+
     display: table-column-group !important;
+
   }
 
   #receipt-sheet .crc col {
+
     display: table-column !important;
+
   }
 
   #receipt-sheet .crc b,
   #receipt-sheet .crc strong {
 
     font-size: inherit !important;
+
     font-weight: bold !important;
+
     line-height: inherit !important;
 
   }
 
-  /* KHÔNG IN BẢNG KÊ KHAI */
-
   #receipt-sheet .crc .rcpt-decl {
+
     display: none !important;
+
   }
 
   /* ====================================== */
@@ -505,7 +673,8 @@ const CARGO_LAYOUT_CSS = `
     min-height: 0 !important;
     max-height: none !important;
 
-    margin: 0 0 calc(1.2mm * var(--bn-fit)) !important;
+    margin: 0 0 calc(0.8mm * var(--bn-fit)) !important;
+
     padding: 0 !important;
 
     position: static !important;
@@ -542,9 +711,10 @@ const CARGO_LAYOUT_CSS = `
 
     font-weight: bold !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.08 !important;
 
-    margin: 0 0 calc(0.6mm * var(--bn-fit)) !important;
+    margin: 0 0 calc(0.4mm * var(--bn-fit)) !important;
+
     padding: 0 !important;
 
   }
@@ -553,7 +723,7 @@ const CARGO_LAYOUT_CSS = `
 
     font-size: calc(9pt * var(--bn-fit)) !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.08 !important;
 
     margin: 0 !important;
     padding: 0 !important;
@@ -561,7 +731,9 @@ const CARGO_LAYOUT_CSS = `
   }
 
   #receipt-sheet .crc-head-right {
+
     text-align: right !important;
+
   }
 
   /* ====================================== */
@@ -580,7 +752,7 @@ const CARGO_LAYOUT_CSS = `
     min-height: 0 !important;
     max-height: none !important;
 
-    margin: 0 0 calc(0.5mm * var(--bn-fit)) auto !important;
+    margin: 0 0 calc(0.4mm * var(--bn-fit)) auto !important;
 
     padding: 0 !important;
 
@@ -594,7 +766,7 @@ const CARGO_LAYOUT_CSS = `
 
     font-weight: bold !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.08 !important;
 
     margin: 0 !important;
     padding: 0 !important;
@@ -606,7 +778,7 @@ const CARGO_LAYOUT_CSS = `
 
     font-size: calc(9pt * var(--bn-fit)) !important;
 
-    line-height: 1.08 !important;
+    line-height: 1.05 !important;
 
     margin: 0 !important;
     padding: 0 !important;
@@ -631,7 +803,7 @@ const CARGO_LAYOUT_CSS = `
 
     margin: 0 !important;
 
-    padding: calc(0.4mm * var(--bn-fit)) !important;
+    padding: calc(0.3mm * var(--bn-fit)) !important;
 
     border: 0.75px solid #777 !important;
 
@@ -653,16 +825,18 @@ const CARGO_LAYOUT_CSS = `
 
   }
 
+  /* V8.3 - GIẢM CHIỀU CAO CÁC DÒNG */
+
   #receipt-sheet#receipt-sheet .crc-detail-table td,
   #receipt-sheet#receipt-sheet .crc-copy .crc-detail-table td {
 
     font-size: calc(10pt * var(--bn-fit)) !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.05 !important;
 
     padding:
-      calc(0.55mm * var(--bn-fit))
-      calc(1.1mm * var(--bn-fit)) !important;
+      calc(0.4mm * var(--bn-fit))
+      calc(1mm * var(--bn-fit)) !important;
 
     height: auto !important;
     min-height: 0 !important;
@@ -671,19 +845,20 @@ const CARGO_LAYOUT_CSS = `
     border: 0.75px solid #777 !important;
 
     text-align: left !important;
+
     vertical-align: middle !important;
 
   }
 
   /* ====================================== */
-  /* TỔNG TIỀN                              */
+  /* TỔNG TIỀN THANH TOÁN                   */
   /* ====================================== */
 
   #receipt-sheet#receipt-sheet .crc-grand-table {
 
     width: 100% !important;
 
-    margin: calc(0.8mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.5mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
@@ -701,9 +876,9 @@ const CARGO_LAYOUT_CSS = `
 
     font-weight: bold !important;
 
-    line-height: 1.08 !important;
+    line-height: 1.05 !important;
 
-    padding: calc(0.8mm * var(--bn-fit)) !important;
+    padding: calc(0.6mm * var(--bn-fit)) !important;
 
     border: 0.75px solid #555 !important;
 
@@ -712,12 +887,13 @@ const CARGO_LAYOUT_CSS = `
   }
 
   #receipt-sheet .crc-grand-table td:last-child {
+
     text-align: right !important;
+
   }
 
   /* ====================================== */
-  /* V8.2 - CHỮ KÝ COMPACT                  */
-  /* CẢ BẢN CHÍNH VÀ BẢN SAO                */
+  /* V8.3 - CHỮ KÝ KHÔNG CÓ ĐƯỜNG GẠCH     */
   /* ====================================== */
 
   #receipt-sheet#receipt-sheet .crc-signs,
@@ -765,13 +941,10 @@ const CARGO_LAYOUT_CSS = `
     width: 50% !important;
 
     height: auto !important;
-
     min-height: 0 !important;
     max-height: none !important;
 
-    /* CHỈ CHỪA 3MM ĐỂ KÝ */
-
-    padding: 3mm 2mm 0.6mm !important;
+    padding: 3mm 2mm 0.5mm !important;
 
     border: none !important;
 
@@ -783,28 +956,40 @@ const CARGO_LAYOUT_CSS = `
 
     vertical-align: bottom !important;
 
+    background: transparent !important;
+
+    box-shadow: none !important;
+
   }
 
   #receipt-sheet#receipt-sheet .crc-signs .rcpt-sigline,
   #receipt-sheet#receipt-sheet .crc-copy .crc-signs .rcpt-sigline {
 
-    display: block !important;
+    display: none !important;
 
-    width: 75% !important;
+    width: 0 !important;
 
     height: 0 !important;
     min-height: 0 !important;
     max-height: 0 !important;
 
-    margin: 0 auto 0.5mm !important;
-
+    margin: 0 !important;
     padding: 0 !important;
 
     border: none !important;
 
-    border-top: 0.75px solid #555 !important;
-
     box-shadow: none !important;
+
+  }
+
+  #receipt-sheet#receipt-sheet .crc-signs td::before,
+  #receipt-sheet#receipt-sheet .crc-signs td::after {
+
+    display: none !important;
+
+    content: none !important;
+
+    border: none !important;
 
   }
 
@@ -820,12 +1005,12 @@ const CARGO_LAYOUT_CSS = `
 
     text-align: center !important;
 
-    margin: calc(1mm * var(--bn-fit)) 0
-      calc(0.4mm * var(--bn-fit)) !important;
+    margin: calc(0.6mm * var(--bn-fit)) 0
+      calc(0.2mm * var(--bn-fit)) !important;
 
     padding: 0 !important;
 
-    line-height: 1.08 !important;
+    line-height: 1.05 !important;
 
   }
 
@@ -837,29 +1022,29 @@ const CARGO_LAYOUT_CSS = `
 
     text-align: center !important;
 
-    margin: calc(0.4mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.2mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
-    line-height: 1.08 !important;
+    line-height: 1.05 !important;
 
   }
 
   /* ====================================== */
-  /* POLICY                                 */
+  /* POLICY COMPACT                         */
   /* ====================================== */
 
   #receipt-sheet .crc-policy-ttl {
 
-    font-size: calc(11pt * var(--bn-fit)) !important;
+    font-size: calc(10.5pt * var(--bn-fit)) !important;
 
     font-weight: bold !important;
 
     text-align: center !important;
 
-    line-height: 1.08 !important;
+    line-height: 1.05 !important;
 
-    margin: calc(0.7mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.4mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
@@ -881,11 +1066,11 @@ const CARGO_LAYOUT_CSS = `
 
     font-size: calc(9pt * var(--bn-fit)) !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.05 !important;
 
     text-align: justify !important;
 
-    margin: calc(0.35mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.2mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
@@ -900,11 +1085,11 @@ const CARGO_LAYOUT_CSS = `
 
     font-size: calc(9pt * var(--bn-fit)) !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.05 !important;
 
-    margin: calc(0.15mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.1mm * var(--bn-fit)) 0 !important;
 
-    padding: 0 0 0 calc(1.5mm * var(--bn-fit)) !important;
+    padding: 0 0 0 calc(1.2mm * var(--bn-fit)) !important;
 
   }
 
@@ -916,9 +1101,9 @@ const CARGO_LAYOUT_CSS = `
 
     text-align: center !important;
 
-    line-height: 1.08 !important;
+    line-height: 1.05 !important;
 
-    margin: calc(0.6mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.4mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
@@ -930,16 +1115,16 @@ const CARGO_LAYOUT_CSS = `
 
     font-size: calc(9pt * var(--bn-fit)) !important;
 
-    line-height: 1.1 !important;
+    line-height: 1.05 !important;
 
-    margin: calc(0.4mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.3mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
   }
 
   /* ====================================== */
-  /* BẢN SAO LƯU CÔNG TY                    */
+  /* BẢN SAO                                */
   /* ====================================== */
 
   #receipt-sheet#receipt-sheet .crc-copy {
@@ -954,7 +1139,7 @@ const CARGO_LAYOUT_CSS = `
     min-height: 0 !important;
     max-height: none !important;
 
-    margin: calc(1.5mm * var(--bn-fit)) 0 0 !important;
+    margin: calc(0.8mm * var(--bn-fit)) 0 0 !important;
 
     padding: 0 !important;
 
@@ -972,6 +1157,7 @@ const CARGO_LAYOUT_CSS = `
   #receipt-sheet .crc-copy .rcpt-copydiv {
 
     display: flex !important;
+
     align-items: center !important;
 
     font-size: calc(10pt * var(--bn-fit)) !important;
@@ -980,7 +1166,7 @@ const CARGO_LAYOUT_CSS = `
 
     line-height: 1 !important;
 
-    margin: calc(0.7mm * var(--bn-fit)) 0 !important;
+    margin: calc(0.4mm * var(--bn-fit)) 0 !important;
 
     padding: 0 !important;
 
@@ -1006,12 +1192,11 @@ const CARGO_LAYOUT_CSS = `
     width: 100% !important;
 
     table-layout: fixed !important;
-
     border-collapse: collapse !important;
 
     border: none !important;
 
-    margin: 0 0 calc(0.5mm * var(--bn-fit)) !important;
+    margin: 0 0 calc(0.3mm * var(--bn-fit)) !important;
 
     padding: 0 !important;
 
@@ -1023,7 +1208,7 @@ const CARGO_LAYOUT_CSS = `
 
     line-height: 1.05 !important;
 
-    padding: calc(0.3mm * var(--bn-fit)) !important;
+    padding: calc(0.2mm * var(--bn-fit)) !important;
 
     border: none !important;
 
@@ -1063,6 +1248,7 @@ const CARGO_PRINT_CSS = `
       padding: 0 !important;
 
       display: block !important;
+
       position: static !important;
       inset: auto !important;
 
@@ -1071,6 +1257,7 @@ const CARGO_PRINT_CSS = `
       transform: none !important;
       translate: none !important;
       scale: none !important;
+
       zoom: 1 !important;
 
       clip: auto !important;
@@ -1087,6 +1274,7 @@ const CARGO_PRINT_CSS = `
       page-break-inside: auto !important;
 
       border: none !important;
+
       box-shadow: none !important;
 
       box-sizing: border-box !important;
@@ -1120,6 +1308,7 @@ const CARGO_PRINT_CSS = `
       visibility: visible !important;
 
       -webkit-print-color-adjust: exact !important;
+
       print-color-adjust: exact !important;
 
     }
@@ -1129,7 +1318,7 @@ const CARGO_PRINT_CSS = `
 `
 
 // ============================================
-// TỰ ĐỘNG TÍNH KÍCH THƯỚC IN
+// AUTO FIT US LETTER
 // ============================================
 
 function prepareCargoPrint() {
@@ -1155,29 +1344,40 @@ function prepareCargoPrint() {
     isIOS ? 7.15 : 7.75
 
   const printHeight =
-    isIOS ? 8.75 : 9.75
+    isIOS ? 8.65 : 9.75
 
   const availableHeight =
     printHeight * 96
 
-  let chosenScale = 0.78
+  let chosenScale =
+    isIOS ? 0.85 : 0.95
 
-  const clone = sheet.cloneNode(true)
+  const clone =
+    sheet.cloneNode(true)
 
   clone.id = 'receipt-fit-sheet'
 
   clone.removeAttribute('style')
 
-  clone.setAttribute('aria-hidden', 'true')
+  clone.setAttribute(
+    'aria-hidden',
+    'true'
+  )
 
-  const style = document.createElement('style')
+  const style =
+    document.createElement('style')
 
   style.textContent = (
+
     RECEIPT_WRAP_CSS +
     CARGO_LAYOUT_CSS
+
   ).replace(
+
     /#receipt-sheet/g,
+
     '#receipt-fit-sheet'
+
   )
 
   document.head.appendChild(style)
@@ -1259,7 +1459,11 @@ function prepareCargoPrint() {
 
     let low = 0.65
 
-    let high = 1.05
+    // V8.3 - GIỚI HẠN RIÊNG CHO IPHONE
+    // KHÔNG TỰ PHÓNG TO QUÁ MỨC
+
+    let high =
+      isIOS ? 0.88 : 1.02
 
     if (measure(low) > availableHeight) {
 
@@ -1269,7 +1473,8 @@ function prepareCargoPrint() {
 
       for (let i = 0; i < 14; i++) {
 
-        const mid = (low + high) / 2
+        const mid =
+          (low + high) / 2
 
         if (measure(mid) <= availableHeight) {
 
@@ -1295,7 +1500,8 @@ function prepareCargoPrint() {
       error
     )
 
-    chosenScale = 0.78
+    chosenScale =
+      isIOS ? 0.85 : 0.95
 
   } finally {
 
@@ -1316,13 +1522,16 @@ function prepareCargoPrint() {
   )
 
   console.info(
-    'BN Receipt V8.2',
+
+    'BN Receipt V8.3',
+
     {
       isIOS,
       scale: chosenScale,
       printWidth,
       printHeight,
     }
+
   )
 
 }
@@ -1437,11 +1646,15 @@ function Line({ k, v }) {
     <div className="rcpt-line">
 
       <span className="lk">
+
         {k}:
+
       </span>{' '}
 
       <span className="lv">
+
         {v ?? ''}
+
       </span>
 
     </div>
@@ -1473,22 +1686,33 @@ function Header({ order, title }) {
           <tr>
 
             <td>
+
               <b>Order No:</b> {order.code}
+
             </td>
 
             <td>
+
               <b>Date / Ngày:</b>{' '}
+
               {fdate(order.createdAt)}
+
             </td>
 
             <td>
+
               <b>Status:</b>{' '}
+
               {STATUS_BI[order.status] || order.status}
+
             </td>
 
             <td>
+
               <b>Employee / Nhân viên:</b>{' '}
+
               {order.employee || '—'}
+
             </td>
 
           </tr>
@@ -1722,7 +1946,8 @@ function Barcode({ value }) {
 
         })
 
-        const svg = ref.current
+        const svg =
+          ref.current
 
         const w = parseFloat(
           svg.getAttribute('width')
@@ -1791,12 +2016,17 @@ function savedNumber(value) {
 
   const clean =
     typeof value === 'string'
+
       ? value.trim().replace(/,/g, '')
+
       : value
 
-  const n = Number(clean)
+  const n =
+    Number(clean)
 
-  return Number.isFinite(n) ? n : null
+  return Number.isFinite(n)
+    ? n
+    : null
 
 }
 
@@ -1817,14 +2047,20 @@ function cargoAmounts(c, items) {
 
   const freight =
     weight !== null && perLb !== null
+
       ? weight * perLb
+
       : legacyFreight
 
   const rate =
     perLb !== null
+
       ? perLb
+
       : freight !== null && weight > 0
+
         ? freight / weight
+
         : null
 
   // GIỮ DỮ LIỆU KÊ KHAI
@@ -1832,16 +2068,24 @@ function cargoAmounts(c, items) {
 
   const declared =
     Array.isArray(c.items) &&
+
     items.every(
+
       it =>
         savedNumber(it.qty) !== null &&
         savedNumber(it.price) !== null
+
     )
+
       ? items.reduce(
+
           (sum, it) =>
             sum + num(it.qty) * num(it.price),
+
           0
+
         )
+
       : null
 
   const surcharge =
@@ -1859,18 +2103,19 @@ function cargoAmounts(c, items) {
       declared !== null
 
         ? Math.round(
+
             (
               declared * pct / 100 +
               Number.EPSILON
             ) * 100
+
           ) / 100
 
         : null
 
     )
 
-  // TỔNG TIỀN THANH TOÁN
-  // TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
+  // TỔNG = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
   // KHÔNG CỘNG GIÁ TRỊ HÀNG HOÁ
 
   const grandTotal =
@@ -1896,16 +2141,19 @@ function cargoAmounts(c, items) {
 }
 
 // ============================================
-// RECEIPT GỬI HÀNG
+// RECEIPT GỬI HÀNG V8.3
 // ============================================
 
 function CargoReceipt({ order, recvAddr }) {
 
-  const c = order.cargo || {}
+  const c =
+    order.cargo || {}
 
   const items =
     Array.isArray(c.items)
+
       ? c.items
+
       : []
 
   const {
@@ -1928,21 +2176,29 @@ function CargoReceipt({ order, recvAddr }) {
     `${order.ben.first} ${order.ben.last}`.trim()
 
   const usd = (v) =>
+
     v == null
+
       ? 'Chưa có dữ liệu'
+
       : '$' + fmt(v)
 
   const show = (v) =>
+
     v == null || String(v).trim() === ''
+
       ? '—'
+
       : v
 
   const serviceText =
     String(c.service || '')
+
       .split(' - ')[0]
+
       .trim()
 
-  // DÙNG CHUNG CHO CẢ HAI BẢN
+  // DÙNG CHUNG CHO BẢN CHÍNH VÀ BẢN SAO
 
   const renderDetails = () => (
 
@@ -2029,7 +2285,9 @@ function CargoReceipt({ order, recvAddr }) {
               Mô tả hàng hoá:{' '}
 
               <b>
+
                 {cargoDescription || '—'}
+
               </b>
 
             </td>
@@ -2136,8 +2394,6 @@ function CargoReceipt({ order, recvAddr }) {
 
       </table>
 
-      {/* KHÔNG HIỂN THỊ BẢNG KÊ KHAI */}
-
       {/* TỔNG TIỀN THANH TOÁN */}
 
       <table className="crc-grand-table">
@@ -2189,7 +2445,8 @@ function CargoReceipt({ order, recvAddr }) {
       ) : null}
 
       {/* ================================= */}
-      {/* V8.2 - CHỮ KÝ THU NHỎ             */}
+      {/* V8.3 - CHỮ KÝ KHÔNG CÓ GẠCH NGANG */}
+      {/* ĐÃ XÓA CẢ 4 ĐƯỜNG GẠCH            */}
       {/* ================================= */}
 
       <table className="rcpt-signs crc-signs">
@@ -2200,15 +2457,11 @@ function CargoReceipt({ order, recvAddr }) {
 
             <td>
 
-              <div className="rcpt-sigline" />
-
               Chữ ký khách hàng
 
             </td>
 
             <td>
-
-              <div className="rcpt-sigline" />
 
               Chữ ký nhân viên
 
@@ -2344,7 +2597,6 @@ function CargoReceipt({ order, recvAddr }) {
 
       {/* ================================== */}
       {/* COPY / BẢN SAO LƯU CÔNG TY         */}
-      {/* KHÔNG LẶP POLICY VÀ BARCODE        */}
       {/* ================================== */}
 
       <div className="crc-copy">
@@ -2415,7 +2667,7 @@ function CargoReceipt({ order, recvAddr }) {
 
 // ============================================
 // CHỮ KÝ GỬI TIỀN
-// GIỮ NGUYÊN
+// GIỮ NGUYÊN ĐƯỜNG GẠCH
 // ============================================
 
 function Signs() {
@@ -2483,7 +2735,9 @@ export default function Receipt() {
       .then((data) => {
 
         if (active) {
+
           setOrder(data)
+
         }
 
       })
@@ -2491,7 +2745,9 @@ export default function Receipt() {
       .catch((e) => {
 
         if (active) {
+
           setErr(e.message || String(e))
+
         }
 
       })
@@ -2504,19 +2760,22 @@ export default function Receipt() {
 
   }, [id])
 
-  // ===== TỰ CĂN TRANG SAU KHI TẢI RECEIPT =====
+  // TỰ ĐỘNG CĂN TRANG
 
   useEffect(() => {
 
     if (!order || order.orderType !== 'cargo') {
+
       return
+
     }
 
-    const timer = window.requestAnimationFrame(() => {
+    const timer =
+      window.requestAnimationFrame(() => {
 
-      prepareCargoPrint()
+        prepareCargoPrint()
 
-    })
+      })
 
     return () => {
 
@@ -2573,7 +2832,9 @@ export default function Receipt() {
     order.sender.country,
 
   ]
+
     .filter(Boolean)
+
     .join(', ')
 
   const recvAddr =
@@ -2592,7 +2853,9 @@ export default function Receipt() {
       order.ben.country,
 
     ]
+
       .filter(Boolean)
+
       .join(', ')
 
   const parts = {
@@ -2646,7 +2909,7 @@ export default function Receipt() {
         }
         title={
           isCargo
-            ? 'In Letter - V8.2 Compact Signature'
+            ? 'In Letter - V8.3 No Signature Lines'
             : 'In biên nhận bằng trình duyệt'
         }
       >
@@ -2753,12 +3016,15 @@ export default function Receipt() {
                 {s.paras.map((p, j) => (
 
                   <div
+
                     className={
                       p.en
                         ? 'rcpt-legal-en'
                         : 'rcpt-legal-vi'
                     }
+
                     key={j}
+
                   >
 
                     {p.text}
