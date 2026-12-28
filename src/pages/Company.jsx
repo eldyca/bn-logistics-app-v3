@@ -1,1391 +1,2162 @@
-import { useEffect, useState, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
-import JsBarcode from 'jsbarcode'
-import { fetchOrder } from '../lib/data'
-import { fmt, fdate, num } from '../lib/format'
-import { downloadReceiptPdf } from '../lib/receiptPdf'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
 
-// ===== CSS RECEIPT =====
+import {
+  supabase,
+  updateCompany,
+  updateCompanyAds,
+  adminCreateMember,
+  adminInviteMember,
+  listMemberProfiles,
+  setMemberRole,
+  setMemberPermissions,
+  setMemberActive,
+  removeMember,
+  updateMemberName,
+  updateMyName,
+  adminResetMemberPassword,
+} from '../lib/supabase'
 
-const RECEIPT_WRAP_CSS = `
+// ============================================
+// BN LOGISTICS & CARGO INC
+// COMPANY & MEMBERS V2.0
+// FIX UNDEFINED UUID
+// ============================================
 
-  #receipt-sheet .rcpt-grid,
-  #receipt-sheet .crc-detail-table,
-  #receipt-sheet .crc-fee-table,
-  #receipt-sheet .rcpt-decl,
-  #receipt-sheet .crc-grand-table {
-    width: 100% !important;
-    max-width: 100% !important;
-    table-layout: fixed !important;
-    border-collapse: collapse !important;
-    border-spacing: 0 !important;
-    border: 1px solid #000 !important;
+const PERMISSIONS = [
+  ['can_create', 'Tạo đơn hàng'],
+  ['can_edit', 'Chỉnh sửa đơn hàng'],
+  ['can_delete', 'Xóa đơn hàng'],
+  ['can_change_status', 'Thay đổi trạng thái'],
+  ['can_view_receipt', 'Xem và in biên nhận'],
+  ['can_manage_customers', 'Quản lý khách hàng'],
+  ['can_manage_members', 'Quản lý nhân viên'],
+  ['can_manage_cargo', 'Quản lý gửi hàng'],
+]
+
+const ROLES = [
+  { value: 'admin', label: 'Admin - Quản trị viên' },
+  { value: 'staff', label: 'Staff - Nhân viên' },
+]
+
+// ============================================
+// KIỂM TRA UUID
+// ============================================
+
+function isUUID(value) {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value.trim()
+    )
+  )
+}
+
+function requireUUID(value) {
+  if (!isUUID(value)) {
+    throw new Error('User ID không hợp lệ.')
   }
 
-  #receipt-sheet .rcpt-grid th,
-  #receipt-sheet .rcpt-grid td,
-  #receipt-sheet .crc-detail-table th,
-  #receipt-sheet .crc-detail-table td,
-  #receipt-sheet .crc-fee-table th,
-  #receipt-sheet .crc-fee-table td,
-  #receipt-sheet .rcpt-decl th,
-  #receipt-sheet .rcpt-decl td,
-  #receipt-sheet .crc-grand-table td {
-    border: 1px solid #000 !important;
-    box-sizing: border-box !important;
-    min-width: 0 !important;
-    height: auto !important;
-    max-height: none !important;
-    padding: 5px 6px !important;
-    vertical-align: top !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    word-break: normal !important;
-    line-height: 1.3 !important;
+  return value.trim()
+}
+
+function errorMessage(error) {
+  return error?.message || String(error)
+}
+
+function emptyPermissions() {
+  return Object.fromEntries(
+    PERMISSIONS.map(([key]) => [key, false])
+  )
+}
+
+function readPermissions(member) {
+  return Object.fromEntries(
+    PERMISSIONS.map(([key]) => [
+      key,
+      member?.[key] === true,
+    ])
+  )
+}
+
+function emptyMember() {
+  return {
+    identifier: '',
+    fullName: '',
+    password: '',
+    role: 'staff',
+    perms: emptyPermissions(),
+  }
+}
+
+// ============================================
+// CSS
+// ============================================
+
+const COMPANY_CSS = `
+
+  .company-page {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-bottom: 30px;
   }
 
-  #receipt-sheet .rcpt-grid th,
-  #receipt-sheet .rcpt-grid td {
-    width: 50% !important;
+  .company-page,
+  .company-page * {
+    box-sizing: border-box;
   }
 
-  #receipt-sheet .rcpt-grid tr,
-  #receipt-sheet .rcpt-decl tr {
-    height: auto !important;
-    max-height: none !important;
+  .company-heading {
+    font-size: 24px;
+    font-weight: 800;
+    margin: 0 0 16px;
   }
 
-  #receipt-sheet .rcpt-grid th,
-  #receipt-sheet .crc-detail-table th,
-  #receipt-sheet .crc-fee-table th,
-  #receipt-sheet .rcpt-decl th {
-    text-align: center !important;
-    background: transparent !important;
-    color: #000 !important;
+  .company-panel {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: var(--panel, var(--card, transparent));
+    border: 1px solid var(--border, #8885);
+    border-radius: 12px;
   }
 
-  #receipt-sheet .rcpt-line {
-    display: block !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    word-break: normal !important;
-    height: auto !important;
-    max-height: none !important;
-    line-height: 1.4 !important;
+  .company-title {
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 14px;
   }
 
-  #receipt-sheet .rcpt-line .lk,
-  #receipt-sheet .rcpt-line .lv {
-    display: inline !important;
-    white-space: pre-wrap !important;
-    overflow-wrap: anywhere !important;
-    word-break: normal !important;
+  .company-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
-  #receipt-sheet .rcpt-metarow td,
-  #receipt-sheet .rcpt-copymeta td {
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    word-break: normal !important;
-    height: auto !important;
+  .company-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
   }
 
-  #receipt-sheet .crc-head {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-    gap: 12px !important;
-    align-items: start !important;
+  .company-field label {
+    font-weight: 600;
+    font-size: 13px;
   }
 
-  #receipt-sheet .crc-co,
-  #receipt-sheet .crc-head-right {
-    min-width: 0 !important;
-    width: auto !important;
-    max-width: 100% !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
+  .company-field input,
+  .company-field select,
+  .company-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    font: inherit;
+    color: inherit;
+    background: var(--bg-soft, transparent);
+    border: 1px solid var(--border, #8887);
+    border-radius: 8px;
   }
 
-  #receipt-sheet .crc-co-name,
-  #receipt-sheet .crc-code,
-  #receipt-sheet .crc-emp {
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
+  .company-field textarea {
+    min-height: 75px;
+    resize: vertical;
   }
 
-  #receipt-sheet .crc-barcode {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    margin-left: auto !important;
+  .company-full {
+    grid-column: 1 / -1;
   }
 
-  #receipt-sheet .crc-rows {
-    border: 1px solid #000 !important;
-    box-sizing: border-box !important;
-    min-width: 0 !important;
-    height: auto !important;
+  .company-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
   }
 
-  #receipt-sheet .crc-detail-table,
-  #receipt-sheet .crc-fee-table,
-  #receipt-sheet .rcpt-decl {
-    margin: 8px 0 !important;
+  .company-permissions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0;
   }
 
-  #receipt-sheet .crc-detail-table td,
-  #receipt-sheet .crc-fee-table td,
-  #receipt-sheet .rcpt-decl td {
-    width: auto !important;
+  .company-permission {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
   }
 
-  #receipt-sheet .crc-fee-table td:last-child,
-  #receipt-sheet .rcpt-decl .r,
-  #receipt-sheet .crc-grand-table td:last-child {
-    text-align: right !important;
+  .company-permission input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
   }
 
-  #receipt-sheet .rcpt-decl .c {
-    text-align: center !important;
+  .company-member {
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border, #8885);
+    border-radius: 10px;
   }
 
-  #receipt-sheet .crc-fee-grand td {
-    font-weight: bold !important;
-    border-top: 2px solid #000 !important;
+  .company-member-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
   }
 
-  #receipt-sheet .crc-grand-table {
-    margin: 10px 0 !important;
-    border: 2px solid #000 !important;
+  .company-member-name {
+    font-size: 17px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
   }
 
-  #receipt-sheet .crc-grand-table td {
-    font-weight: bold !important;
-    font-size: 1.2em !important;
-    padding: 8px !important;
-    vertical-align: middle !important;
-    border: 1px solid #000 !important;
+  .company-member-email {
+    font-size: 13px;
+    opacity: 0.7;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
   }
 
-  #receipt-sheet .crc-signs,
-  #receipt-sheet .rcpt-signs {
-    table-layout: fixed !important;
-    width: 100% !important;
+  .company-badge {
+    display: inline-block;
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-weight: 700;
+    white-space: nowrap;
   }
 
-  #receipt-sheet .rcpt-signs td {
-    width: 50% !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
+  .company-active {
+    background: #16a34a20;
+    color: #16a34a;
   }
 
-  #receipt-sheet .rcpt-sigline {
-    border-top: 1px solid #000 !important;
-    border-bottom: 0 !important;
+  .company-inactive {
+    background: #dc262620;
+    color: #dc2626;
   }
 
-  #receipt-sheet .rcpt-copydiv {
-    display: flex !important;
-    align-items: center !important;
-    gap: 8px !important;
-    border: 0 !important;
-    white-space: normal !important;
+  .company-danger {
+    color: #dc2626 !important;
+    border-color: #dc2626 !important;
   }
 
-  #receipt-sheet .rcpt-copydiv::before,
-  #receipt-sheet .rcpt-copydiv::after {
-    content: "";
-    flex: 1;
-    border-top: 1px solid #000 !important;
+  .company-success {
+    padding: 12px;
+    margin-bottom: 14px;
+    background: #16a34a15;
+    color: #16a34a;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
   }
 
-  #receipt-sheet .crc-row > span,
-  #receipt-sheet .crc-full,
-  #receipt-sheet .crc-total,
-  #receipt-sheet .crc-msg {
-    min-width: 0 !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
+  .company-error {
+    padding: 12px;
+    margin-bottom: 14px;
+    background: #dc262615;
+    color: #dc2626;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .company-muted {
+    font-size: 13px;
+    opacity: 0.7;
+    overflow-wrap: anywhere;
+  }
+
+  .company-editor {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, #8885);
+  }
+
+  @media (max-width: 600px) {
+    .company-grid,
+    .company-permissions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .company-panel {
+      padding: 12px;
+    }
+
+    .company-heading {
+      font-size: 21px;
+    }
   }
 
 `
 
-// ===== TRẠNG THÁI =====
+// ============================================
+// PHÂN QUYỀN
+// ============================================
 
-const STATUS_BI = {
-  pending: 'Chờ xử lý / Pending',
-  processing: 'Đang xử lý / Processing',
-  completed: 'Hoàn tất / Completed',
-  cancelled: 'Đã huỷ / Cancelled',
-}
-
-// ===== ĐIỀU KHOẢN GỬI TIỀN =====
-
-const LEGAL = [
-  {
-    en: 'RIGHT TO A REFUND',
-    vi: 'QUYỀN ĐƯỢC HOÀN TIỀN',
-    paras: [
-      {
-        en: true,
-        text: 'The sender is entitled to a refund if, within 10 days after the Company receives the sender’s funds, the Company fails to transfer the money or fails to deliver it to the designated recipient, unless the sender has provided other instructions.',
-      },
-      {
-        en: false,
-        text: 'Người gửi sẽ được hoàn lại tiền nếu trong vòng 10 ngày kể từ ngày Công Ty nhận tiền của quý vị mà không chuyển được số tiền đó hoặc không giao được cho người nhận mà quý vị đã yêu cầu, trừ khi người gửi có yêu cầu khác.',
-      },
-      {
-        en: true,
-        text: 'If the funds have not been transferred in accordance with the sender’s instructions, the sender has the right to request a refund. To receive the refund, the sender must present the original receipt at the Company’s office.',
-      },
-      {
-        en: false,
-        text: 'Khi số tiền chưa được chuyển giao theo yêu cầu của người gửi, người gửi có quyền yêu cầu hoàn lại tiền. Để nhận lại tiền, người gửi phải mang biên nhận gốc đến văn phòng Công Ty.',
-      },
-    ],
-  },
-  {
-    en: "SENDER'S RIGHT TO CANCEL AND RECEIVE A REFUND",
-    vi: 'QUYỀN CỦA NGƯỜI GỬI ĐỐI VỚI VIỆC HỦY GIAO DỊCH VÀ HOÀN TIỀN',
-    paras: [
-      {
-        en: true,
-        text: 'You may cancel the transaction and receive a full refund within thirty (30) minutes of payment, unless the funds have already been received by the beneficiary or deposited into an account.',
-      },
-      {
-        en: false,
-        text: 'Quý vị có thể hủy giao dịch và được hoàn lại toàn bộ số tiền trong vòng ba mươi (30) phút kể từ thời điểm thanh toán, trừ khi khoản tiền đó đã được người nhận nhận hoặc đã được ghi có vào tài khoản.',
-      },
-    ],
-  },
-  {
-    en: 'ERROR RESOLUTION',
-    vi: 'GIẢI QUYẾT SAI SÓT',
-    paras: [
-      {
-        en: true,
-        text: 'If you believe there is an error in your transaction, please contact us at (626) 885-8259 within forty-eight (48) hours.',
-      },
-      {
-        en: false,
-        text: 'Nếu quý vị cho rằng có sai sót trong giao dịch của mình, vui lòng liên hệ với chúng tôi qua số điện thoại (626) 885-8259 trong vòng bốn mươi tám (48) giờ.',
-      },
-    ],
-  },
-  {
-    en: 'PRIVACY POLICY',
-    vi: 'CHÍNH SÁCH QUYỀN RIÊNG TƯ',
-    paras: [
-      {
-        en: true,
-        text: 'We do not disclose any non-public personal or financial information of its customers to third parties, except as permitted by law or as necessary to process and complete transactions requested and authorized by the customer.',
-      },
-      {
-        en: false,
-        text: 'Chúng tôi không tiết lộ bất kỳ thông tin cá nhân hoặc thông tin tài chính không công khai nào của khách hàng cho bên thứ ba, ngoại trừ các trường hợp được pháp luật cho phép hoặc cần thiết để xử lý và thực hiện giao dịch mà quý khách đã yêu cầu và cho phép.',
-      },
-    ],
-  },
-]
-
-// ===== DÒNG THÔNG TIN =====
-
-function Line({ k, v }) {
+function PermissionFields({
+  value,
+  onChange,
+  disabled,
+}) {
   return (
-    <div className="rcpt-line">
-      <span className="lk">{k}:</span>{' '}
-      <span className="lv">{v ?? ''}</span>
-    </div>
-  )
-}
-
-// ===== HEADER GỬI TIỀN =====
-
-function Header({ order, title }) {
-  return (
-    <div className="rcpt-head">
-
-      <div className="rcpt-bigttl">
-        {title || 'CUSTOMER RECEIPT'}
-      </div>
-
-      <table className="rcpt-metarow">
-        <tbody>
-          <tr>
-            <td>
-              <b>Order No:</b> {order.code}
-            </td>
-
-            <td>
-              <b>Date / Ngày:</b> {fdate(order.createdAt)}
-            </td>
-
-            <td>
-              <b>Status:</b> {STATUS_BI[order.status] || order.status}
-            </td>
-
-            <td>
-              <b>Employee / Nhân viên:</b> {order.employee || '—'}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-    </div>
-  )
-}
-
-// ===== NGƯỜI GỬI / NGƯỜI NHẬN =====
-
-function Parties({ order, isBank, senderAddr, recvAddr }) {
-  return (
-    <table className="rcpt-grid">
-
-      <colgroup>
-        <col style={{ width: '50%' }} />
-        <col style={{ width: '50%' }} />
-      </colgroup>
-
-      <thead>
-        <tr>
-          <th>SENDER (Người gửi)</th>
-          <th>RECIPIENT (Người nhận)</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        <tr>
-
-          <td>
-
-            <Line k="Full Name (Họ tên)"
-              v={`${order.sender.first} ${order.sender.last}`.trim()} />
-
-            <Line k="Address (Địa chỉ)"
-              v={senderAddr} />
-
-            <Line k="Phone (Điện thoại)"
-              v={order.sender.phone} />
-
-            <Line k="Amount to be transmitted (Số tiền gửi)"
-              v={`${fmt(order.tx.send)} USD`} />
-
-            <Line k="Transmission fee (Phí giao dịch)"
-              v={`${fmt(order.tx.fee)} USD`} />
-
-            <Line k="Transfer tax (Thuế)"
-              v={`${fmt(order.tx.tax)} USD`} />
-
-            <Line k="Total (Tổng cộng)"
-              v={`${fmt(order.tx.total)} USD`} />
-
-            <Line k="Receive amount (Số tiền nhận)"
-              v={`${fmt(order.tx.receive)} ${order.tx.cur}`} />
-
-            <Line k="Currency to be delivered (Giao tiền)"
-              v={order.tx.cur} />
-
-          </td>
-
-          <td>
-
-            <Line k="Full Name (Họ tên)"
-              v={`${order.ben.first} ${order.ben.last}`.trim()} />
-
-            <Line k="Phone (Điện thoại)"
-              v={order.ben.phone} />
-
-            {isBank ? (
-              <>
-                <Line k="Bank (Ngân hàng)"
-                  v={order.bank.name} />
-
-                <Line k="Account No. (Số tài khoản)"
-                  v={order.bank.account} />
-
-                <Line k="Account holder (Chủ tài khoản)"
-                  v={order.bank.holder} />
-              </>
-            ) : (
-              <Line k="Payout address (Địa chỉ nhận tiền)"
-                v={recvAddr} />
-            )}
-
-            <Line k="Method of Payment (Thanh toán)"
-              v={order.tx.pay} />
-
-            <Line k="Delivery method (Hình thức nhận)"
-              v={order.ben.delivery} />
-
-            <Line k="Message (Lời nhắn)"
-              v={order.sender.msg} />
-
-            <Line k="Notes (Ghi chú)"
-              v={order.tx.memo} />
-
-          </td>
-
-        </tr>
-      </tbody>
-
-    </table>
-  )
-}
-
-// ===== POLICY GỬI HÀNG =====
-
-const CARGO_POLICY = [
-  {
-    n: '1. CLIENT RESPONSIBILITY',
-    t: "Client(s) must advise the company about the content's condition before it is packaged by the company in order to perform its services safely and efficiently. CLIENT(s) must provide the company with a receipt of any electronic or high valued ($100+) package. Client(s) must inform the recipient to check the package in the presence of an employee. The client must inform the company regarding any information about their contents in due time to enable the required services to be performed effectively.",
-    b: [],
-  },
-  {
-    n: '2. BN LOGISTICS & CARGO INC RESPONSIBILITY',
-    t: 'The company warrants that its services shall be performed in a professional manner and will abide by the Homeland Security rules and regulations. BN Logistics & Cargo INC reserves the right to refuse service under any circumstances.',
-    b: [
-      'Attending employees shall inspect the package when the company receives the package from either the client or a third party, which is associated with the client.',
-      'BN Logistics & Cargo INC reserves the right to inspect the package for any reason.',
-      'The company is NOT responsible for: (1) unlisted products or items, (2) perishable items (glass, ornaments, foods, etc.), (3) fake or real jewelry, or (4) lost or stolen items that are not listed upon delivery.',
-      'BN Logistics & Cargo INC offers insurance of 5% of the total gross receipts of claimed contents. The company strongly encourages its clients to purchase insurance for high valued items.',
-    ],
-  },
-  {
-    n: '3.',
-    t: 'BN Logistics & Cargo INC will only reimburse with the maximum $150.00 (included shipping fee) for lost or stolen packages. Only insured packages will be covered 100% of claimed receipts and shipping fees if the packages are lost or stolen only.',
-    b: [
-      'BN Logistics & Cargo INC is NOT reliable for any damages to items and insured packages that occur during transit.',
-    ],
-  },
-]
-
-// ===== MÃ VẠCH =====
-
-function Barcode({ value }) {
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (ref.current && value) {
-      try {
-        JsBarcode(ref.current, value, {
-          format: 'CODE128',
-          displayValue: false,
-          height: 38,
-          width: 1.4,
-          margin: 0,
-        })
-      } catch {
-        /* ignore */
-      }
-    }
-  }, [value])
-
-  return <svg ref={ref} className="crc-barcode" />
-}
-
-// ===== KIỂM TRA DỮ LIỆU SỐ =====
-
-function savedNumber(value) {
-  if (
-    value == null ||
-    (typeof value === 'string' && !value.trim())
-  ) {
-    return null
-  }
-
-  if (
-    typeof value !== 'number' &&
-    typeof value !== 'string'
-  ) {
-    return null
-  }
-
-  const clean =
-    typeof value === 'string'
-      ? value.trim().replace(/,/g, '')
-      : value
-
-  const n = Number(clean)
-
-  return Number.isFinite(n) ? n : null
-}
-
-// ===== TÍNH CHI PHÍ VẬN CHUYỂN =====
-
-function cargoAmounts(c, items) {
-
-  const weight = savedNumber(c.weight)
-
-  const perLb = savedNumber(c.freightPerLb)
-
-  const legacyFreight = savedNumber(c.freight)
-
-  // TIỀN CƯỚC = TRỌNG LƯỢNG × GIÁ CƯỚC/LBS
-
-  const freight =
-    weight !== null && perLb !== null
-      ? weight * perLb
-      : legacyFreight
-
-  const rate =
-    perLb !== null
-      ? perLb
-      : freight !== null && weight > 0
-        ? freight / weight
-        : null
-
-  // GIÁ TRỊ HÀNG KÊ KHAI TÍNH RIÊNG
-
-  const declared =
-    Array.isArray(c.items) &&
-    items.every(
-      it =>
-        savedNumber(it.qty) !== null &&
-        savedNumber(it.price) !== null
-    )
-      ? items.reduce(
-          (sum, it) =>
-            sum + num(it.qty) * num(it.price),
-          0
-        )
-      : null
-
-  const surcharge = savedNumber(c.surcharge)
-
-  const pct = savedNumber(c.insurancePct)
-
-  const insurance =
-    savedNumber(c.insurance) ?? (
-      Number.isInteger(pct) &&
-      pct >= 1 &&
-      pct <= 100 &&
-      declared !== null
-        ? Math.round(
-            (declared * pct / 100 + Number.EPSILON) * 100
-          ) / 100
-        : null
-    )
-
-  // TỔNG PHÍ = TIỀN CƯỚC + PHỤ PHÍ + BẢO HIỂM
-
-  const total =
-    freight !== null &&
-    surcharge !== null &&
-    insurance !== null
-      ? freight + surcharge + insurance
-      : null
-
-  // TỔNG CƯỚC CHỈ TÍNH PHÍ VẬN CHUYỂN
-  // KHÔNG CỘNG GIÁ TRỊ HÀNG KÊ KHAI
-
-  const grandTotal = total
-
-  return {
-    weight,
-    rate,
-    freight,
-    declared,
-    surcharge,
-    insurance,
-    pct,
-    total,
-    grandTotal,
-  }
-}
-
-// ===== BIÊN NHẬN GỬI HÀNG =====
-
-function CargoReceipt({ order, senderAddr, recvAddr }) {
-
-  const c = order.cargo || {}
-
-  const items =
-    Array.isArray(c.items) ? c.items : []
-
-  const {
-    weight,
-    rate,
-    freight,
-    declared,
-    surcharge,
-    insurance,
-    pct,
-    total,
-    grandTotal,
-  } = cargoAmounts(c, items)
-
-  const descText =
-    items.length > 0
-      ? items
-          .map(it => `${it.qty} ${it.product || '—'}`)
-          .join(', ')
-      : c.desc || ''
-
-  const shipper =
-    `${order.sender.first} ${order.sender.last}`.trim()
-
-  const consignee =
-    `${order.ben.first} ${order.ben.last}`.trim()
-
-  const usd = (v) =>
-    v == null
-      ? 'Chưa có dữ liệu'
-      : '$' + fmt(v)
-
-  const show = (v) =>
-    v == null || String(v).trim() === ''
-      ? '—'
-      : v
-
-  const rateText =
-    rate == null
-      ? 'Chưa có dữ liệu'
-      : `${usd(rate)}/lb`
-
-  const freightLabel =
-    weight != null && rate != null
-      ? `Tiền cước (${weight} lbs × ${usd(rate)}/lb)`
-      : 'Tiền cước vận chuyển'
-
-  const insuranceLabel =
-    pct != null && pct > 0
-      ? `Phí bảo hiểm (${pct}%)`
-      : 'Phí bảo hiểm'
-
-  return (
-
-    <div className="crc">
-
-      {/* ===== HEADER ===== */}
-
-      <div className="crc-head">
-
-        <div className="crc-co">
-
-          <div className="crc-co-name">
-            BN LOGISTICS &amp; CARGO INC
-          </div>
-
-          <div className="crc-co-addr">
-            15222 Whitestate St, Westminster, CA 92683
-            <br />
-            Tel: (626) 885-8259
-          </div>
-
-        </div>
-
-        <div className="crc-head-right">
-
-          <Barcode value={order.code} />
-
-          <div className="crc-code">
-            {order.code}
-          </div>
-
-          <div className="crc-date">
-            {fdate(order.createdAt)}
-          </div>
-
-          <div className="crc-emp">
-            Nhân viên nhận đơn: {order.employee || '—'}
-          </div>
-
-        </div>
-
-      </div>
-
-      <div className="crc-rows">
-
-        {/* ===== THÔNG TIN GỬI HÀNG ===== */}
-
-        <table className="crc-detail-table">
-
-          <colgroup>
-            <col style={{ width: '50%' }} />
-            <col style={{ width: '50%' }} />
-          </colgroup>
-
-          <thead>
-            <tr>
-              <th colSpan={2}>
-                THÔNG TIN GỬI HÀNG
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-
-            <tr>
-              <td>
-                <b>Người gửi:</b> {show(shipper)}
-              </td>
-
-              <td>
-                <b>Số ĐT:</b> {show(order.sender.phone)}
-              </td>
-            </tr>
-
-            <tr>
-              <td colSpan={2}>
-                <b>Địa chỉ người gửi:</b> {show(senderAddr)}
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <b>Người nhận:</b> {show(consignee)}
-              </td>
-
-              <td>
-                <b>Số ĐT:</b> {show(order.ben.phone)}
-              </td>
-            </tr>
-
-            <tr>
-              <td colSpan={2}>
-                <b>Địa chỉ nhận hàng:</b> {show(recvAddr)}
-              </td>
-            </tr>
-
-            <tr>
-              <td colSpan={2}>
-                <b>Chi tiết hàng:</b> {show(descText)}
-              </td>
-            </tr>
-
-            <tr>
-              <td colSpan={2}>
-                <b>Mô tả hàng:</b> {show(c.desc)}
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <b>Loại dịch vụ:</b> {show(c.service)}
-              </td>
-
-              <td>
-                <b>Loại hàng:</b> {show(c.goodsType)}
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <b>Số kiện:</b> {show(c.pieces)}
-              </td>
-
-              <td>
-                <b>Box:</b> {show(c.box)}
-              </td>
-            </tr>
-
-            <tr>
-              <td colSpan={2}>
-                <b>Lý do gửi hàng:</b> {show(c.reason)}
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <b>Hình thức thanh toán:</b> {show(c.pay)}
-              </td>
-
-              <td>
-                <b>Trạng thái:</b>{' '}
-                {show(STATUS_BI[order.status] || order.status)}
-              </td>
-            </tr>
-
-          </tbody>
-
-        </table>
-
-        {/* ===== CHI TIẾT PHÍ VẬN CHUYỂN ===== */}
-
-        <table className="crc-fee-table">
-
-          <colgroup>
-            <col style={{ width: '64%' }} />
-            <col style={{ width: '36%' }} />
-          </colgroup>
-
-          <thead>
-            <tr>
-              <th colSpan={2}>
-                CHI TIẾT PHÍ VẬN CHUYỂN (USD)
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-
-            <tr>
-              <td><b>Trọng lượng (lbs)</b></td>
-              <td>{show(weight)}</td>
-            </tr>
-
-            <tr>
-              <td><b>Giá cước/lbs</b></td>
-              <td>{rateText}</td>
-            </tr>
-
-            <tr>
-              <td><b>{freightLabel}</b></td>
-              <td>{usd(freight)}</td>
-            </tr>
-
-            <tr>
-              <td><b>Phụ phí</b></td>
-              <td>{usd(surcharge)}</td>
-            </tr>
-
-            <tr>
-              <td><b>Tỷ lệ bảo hiểm</b></td>
-              <td>{pct > 0 ? `${pct}%` : '—'}</td>
-            </tr>
-
-            <tr>
-              <td><b>{insuranceLabel}</b></td>
-              <td>{usd(insurance)}</td>
-            </tr>
-
-            <tr className="crc-fee-grand">
-
-              <td>
-                TỔNG PHÍ VẬN CHUYỂN
-              </td>
-
-              <td>
-                {usd(total)}
-              </td>
-
-            </tr>
-
-          </tbody>
-
-        </table>
-
-        {/* ===== KÊ KHAI HÀNG HÓA ===== */}
-
-        <table className="rcpt-decl rcpt-mt">
-
-          <colgroup>
-            <col style={{ width: '37%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '23%' }} />
-            <col style={{ width: '27%' }} />
-          </colgroup>
-
-          <thead>
-
-            <tr>
-              <th colSpan={4}>
-                KÊ KHAI HÀNG HÓA
-              </th>
-            </tr>
-
-            <tr>
-              <th>Sản phẩm</th>
-              <th className="c">SL</th>
-              <th className="r">Đơn giá</th>
-              <th className="r">Thành tiền</th>
-            </tr>
-
-          </thead>
-
-          <tbody>
-
-            {items.length > 0 ? (
-
-              items.map((it, i) => (
-
-                <tr key={i}>
-
-                  <td>
-                    {show(it.product)}
-                  </td>
-
-                  <td className="c">
-                    {show(it.qty)}
-                  </td>
-
-                  <td className="r">
-                    {usd(savedNumber(it.price))}
-                  </td>
-
-                  <td className="r">
-
-                    {usd(
-                      savedNumber(it.qty) !== null &&
-                      savedNumber(it.price) !== null
-                        ? num(it.qty) * num(it.price)
-                        : null
-                    )}
-
-                  </td>
-
-                </tr>
-
-              ))
-
-            ) : (
-
-              <tr>
-                <td colSpan={4}>
-                  Chưa có sản phẩm kê khai
-                </td>
-              </tr>
-
-            )}
-
-          </tbody>
-
-          <tfoot>
-
-            <tr>
-
-              <td colSpan={3}>
-
-                <b>Tổng giá trị hàng kê khai</b>
-
-                <br />
-
-                <small>
-                  Không cộng vào phí vận chuyển
-                </small>
-
-              </td>
-
-              <td className="r">
-                <b>{usd(declared)}</b>
-              </td>
-
-            </tr>
-
-          </tfoot>
-
-        </table>
-
-        {/* ===== TỔNG CƯỚC PHÍ CUỐI CÙNG ===== */}
-
-        <table className="crc-grand-table">
-
-          <colgroup>
-            <col style={{ width: '64%' }} />
-            <col style={{ width: '36%' }} />
-          </colgroup>
-
-          <tbody>
-
-            <tr>
-
-              <td>
-                TỔNG CƯỚC PHÍ VẬN CHUYỂN
-              </td>
-
-              <td>
-                {usd(grandTotal)}{grandTotal !== null ? ' USD' : ''}
-              </td>
-
-            </tr>
-
-          </tbody>
-
-        </table>
-
-        {/* ===== TIN NHẮN ===== */}
-
-        {c.allowMsg && (c.msg || '').trim() ? (
-
-          <div className="crc-msg">
-
-            <b>Tin nhắn cho người nhận:</b>{' '}
-
-            {c.msg}
-
-          </div>
-
-        ) : null}
-
-        {/* ===== CHỮ KÝ ===== */}
-
-        <table className="rcpt-signs crc-signs">
-
-          <tbody>
-
-            <tr>
-
-              <td>
-                <div className="rcpt-sigline" />
-                Chữ ký khách hàng
-              </td>
-
-              <td>
-                <div className="rcpt-sigline" />
-                Chữ ký nhân viên
-              </td>
-
-            </tr>
-
-          </tbody>
-
-        </table>
-
-      </div>
-
-      {/* ===== LƯU Ý ===== */}
-
-      <div className="crc-note">
-
-        LƯU Ý: KHÔNG THANH TOÁN BẤT KỲ PHÍ NÀO KHI NHẬN HÀNG
-
-      </div>
-
-      <div className="crc-note-sub">
-
-        Cảm ơn quý khách đã sử dụng dịch vụ của BN Logistics &amp; Cargo INC.
-        Mọi ý kiến đóng góp xin liên hệ (626) 885-8259 hoặc kiểm tra tình trạng
-        thùng hàng qua web bnlogistics.us.
-
-      </div>
-
-      {/* ===== POLICY ===== */}
-
-      <div className="crc-policy-ttl">
-
-        POLICY
-
-      </div>
-
-      {CARGO_POLICY.map((p, i) => (
-
-        <div className="crc-policy" key={i}>
-
-          <b>
-            {p.n}{p.n.endsWith('.') ? '' : ':'}
-          </b>{' '}
-
-          {p.t}
-
-          {p.b.map((bl, j) => (
-
-            <div className="crc-bullet" key={j}>
-
-              • {bl}
-
-            </div>
-
-          ))}
-
-        </div>
+    <div className="company-permissions">
+
+      {PERMISSIONS.map(([key, label]) => (
+
+        <label
+          key={key}
+          className="company-permission"
+        >
+
+          <input
+            type="checkbox"
+            checked={Boolean(value?.[key])}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                [key]: e.target.checked,
+              })
+            }
+          />
+
+          <span>{label}</span>
+
+        </label>
 
       ))}
 
-      <div className="crc-cert">
-
-        “I certify that this cargo does not contain unauthorized explosives, incendiaries, or other destructive substances or items. I am aware that this endorsement and original signature and other shipping documents will be retained on file for a minimum of 30 calendar days.”
-
-      </div>
-
     </div>
-
   )
 }
 
-// ===== CHỮ KÝ GỬI TIỀN =====
+// ============================================
+// ROLE SELECT
+// ============================================
 
-function Signs() {
-
+function RoleSelect({
+  value,
+  onChange,
+  disabled,
+}) {
   return (
+    <select
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+    >
 
-    <table className="rcpt-signs">
+      {value &&
+        !ROLES.some((r) => r.value === value) && (
 
-      <tbody>
+          <option value={value}>
+            {value}
+          </option>
 
-        <tr>
+        )}
 
-          <td>
-            <div className="rcpt-sigline" />
-            Sender's Signature (Chữ ký người gửi)
-          </td>
+      {ROLES.map((r) => (
 
-          <td>
-            <div className="rcpt-sigline" />
-            Received By (Nhận bởi)
-          </td>
+        <option
+          key={r.value}
+          value={r.value}
+        >
+          {r.label}
+        </option>
 
-        </tr>
+      ))}
 
-      </tbody>
-
-    </table>
-
+    </select>
   )
 }
 
-// ===== RECEIPT MAIN =====
+// ============================================
+// FORM CHÍNH
+// ============================================
 
-export default function Receipt() {
+function CompanyForm({
+  companyId,
+  company,
+  user,
+  isAdmin,
+  isSuperAdmin,
+  refreshMembership,
+}) {
 
-  const { id } = useParams()
+  const [companyForm, setCompanyForm] = useState({
+    name: company?.name || '',
+    address: company?.address || '',
+    phone: company?.phone || '',
+    logo_url: company?.logo_url || '',
+    currency: company?.currency || 'USD',
+    receipt_footer: company?.receipt_footer || '',
+  })
 
-  const navigate = useNavigate()
+  const [ads, setAds] = useState({
+    ad_left: company?.ad_left || '',
+    ad_right: company?.ad_right || '',
+  })
 
-  const { t } = useTranslation()
+  const [members, setMembers] = useState([])
+  const [profiles, setProfiles] = useState({})
+  const [invitations, setInvitations] = useState([])
 
-  const [order, setOrder] = useState(null)
+  const [memberForm, setMemberForm] =
+    useState(emptyMember)
 
-  const [err, setErr] = useState(null)
+  const [inviteMode, setInviteMode] =
+    useState(false)
+
+  const [editing, setEditing] = useState(null)
+
+  const [listLoading, setListLoading] =
+    useState(true)
+
+  const [busy, setBusy] = useState(false)
+
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [listWarning, setListWarning] = useState('')
+
+  const busyRef = useRef(false)
+
+  function setCompanyField(key, value) {
+    setCompanyForm((f) => ({
+      ...f,
+      [key]: value,
+    }))
+  }
+
+  function setMemberField(key, value) {
+    setMemberForm((f) => ({
+      ...f,
+      [key]: value,
+    }))
+  }
+
+  function setEditField(key, value) {
+    setEditing((f) =>
+      f ? { ...f, [key]: value } : f
+    )
+  }
+
+  // ==========================================
+  // TẢI THÀNH VIÊN
+  // CHỈ LẤY THÀNH VIÊN CÔNG TY HIỆN TẠI
+  // ==========================================
+
+  const loadMembers = useCallback(async () => {
+
+    if (!isAdmin || !isUUID(companyId)) {
+      setMembers([])
+      setProfiles({})
+      setInvitations([])
+      setListLoading(false)
+      return
+    }
+
+    setListLoading(true)
+    setListWarning('')
+
+    try {
+
+      const { data, error } = await supabase
+        .from('company_members')
+        .select('*')
+        .eq('company_id', companyId)
+        .order('created_at', {
+          ascending: true,
+        })
+
+      if (error) throw error
+
+      const rows = data || []
+
+      setMembers(rows)
+
+      const ids = [
+        ...new Set(
+          rows
+            .map((m) => m.user_id)
+            .filter(isUUID)
+        ),
+      ]
+
+      // Không gửi undefined vào RPC
+
+      try {
+
+        const result =
+          await listMemberProfiles(ids)
+
+        setProfiles(result || {})
+
+      } catch (profileError) {
+
+        setProfiles({})
+
+        setListWarning(
+          'Không tải được tên hồ sơ nhân viên: ' +
+          errorMessage(profileError)
+        )
+
+      }
+
+      // Tải lời mời của đúng công ty
+
+      try {
+
+        const {
+          data: inviteData,
+          error: inviteError,
+        } = await supabase
+          .from('invitations')
+          .select(
+            'id, email, role, accepted, created_at'
+          )
+          .eq('company_id', companyId)
+          .order('created_at', {
+            ascending: false,
+          })
+
+        if (inviteError) throw inviteError
+
+        setInvitations(inviteData || [])
+
+      } catch (inviteError) {
+
+        setInvitations([])
+
+        setListWarning((old) =>
+          [
+            old,
+            'Không tải được lời mời: ' +
+              errorMessage(inviteError),
+          ]
+            .filter(Boolean)
+            .join(' | ')
+        )
+
+      }
+
+    } catch (error) {
+
+      setMembers([])
+
+      setListWarning(
+        'Không tải được danh sách nhân viên: ' +
+        errorMessage(error)
+      )
+
+    } finally {
+
+      setListLoading(false)
+
+    }
+
+  }, [companyId, isAdmin])
 
   useEffect(() => {
 
-    fetchOrder(id)
-      .then(setOrder)
-      .catch(e => setErr(e.message || String(e)))
+    loadMembers()
 
-  }, [id])
+  }, [loadMembers])
 
-  if (err) {
-    return (
-      <div className="banner err">
-        {err}
-      </div>
+  // ==========================================
+  // XỬ LÝ THAO TÁC CHUNG
+  // ==========================================
+
+  async function runAction(
+    action,
+    message,
+    reload = false
+  ) {
+
+    if (busyRef.current) return false
+
+    busyRef.current = true
+
+    setBusy(true)
+    setError('')
+    setSuccess('')
+
+    try {
+
+      await action()
+
+      setSuccess(message)
+
+      if (reload) {
+        await loadMembers()
+      }
+
+      return true
+
+    } catch (error) {
+
+      console.error('[Company]', error)
+
+      setError(errorMessage(error))
+
+      return false
+
+    } finally {
+
+      busyRef.current = false
+
+      setBusy(false)
+
+    }
+
+  }
+
+  // ==========================================
+  // LƯU THÔNG TIN CÔNG TY
+  // ==========================================
+
+  async function saveCompany() {
+
+    if (!isAdmin) return
+
+    if (!companyForm.name.trim()) {
+      setError('Tên công ty không được để trống.')
+      return
+    }
+
+    await runAction(
+      async () => {
+
+        await updateCompany({
+          name: companyForm.name.trim(),
+          address: companyForm.address.trim(),
+          phone: companyForm.phone.trim(),
+          logo_url: companyForm.logo_url.trim(),
+          currency: companyForm.currency,
+          receipt_footer:
+            companyForm.receipt_footer.trim(),
+        })
+
+        try {
+          await refreshMembership()
+        } catch (error) {
+          setListWarning(
+            'Đã lưu công ty. Hãy tải lại trang để cập nhật thông tin.'
+          )
+        }
+
+      },
+
+      'Đã cập nhật thông tin công ty.'
     )
+
   }
 
-  if (!order) {
-    return (
-      <div className="empty">
-        {t('common.loading')}
-      </div>
+  // ==========================================
+  // LƯU QUẢNG CÁO
+  // ==========================================
+
+  async function saveAds() {
+
+    if (!isAdmin) return
+
+    await runAction(
+      async () => {
+
+        await updateCompanyAds(
+          ads.ad_left,
+          ads.ad_right
+        )
+
+        try {
+          await refreshMembership()
+        } catch {
+          setListWarning(
+            'Đã lưu quảng cáo. Hãy tải lại trang.'
+          )
+        }
+
+      },
+
+      'Đã lưu quảng cáo.'
     )
+
   }
 
-  const isBank =
-    (order.ben.delivery || '').includes('Chuyển khoản')
+  // ==========================================
+  // TẠO NHÂN VIÊN / GỬI LỜI MỜI
+  // ==========================================
 
-  const isCargo =
-    order.orderType === 'cargo'
+  async function createMember(e) {
 
-  const senderAddr = [
-    order.sender.addr,
-    order.sender.city,
-    order.sender.state,
-    order.sender.zip,
-    order.sender.country,
-  ]
-    .filter(Boolean)
-    .join(', ')
+    e.preventDefault()
 
-  const recvAddr =
-    order.ben.payoutAddr ||
-    [
-      order.ben.addr,
-      order.ben.city,
-      order.ben.state || order.ben.province,
-      order.ben.zip,
-      order.ben.country,
-    ]
-      .filter(Boolean)
-      .join(', ')
+    if (!isSuperAdmin) {
+      setError(
+        'Chỉ Super Admin mới được tạo tài khoản.'
+      )
+      return
+    }
 
-  const parts = {
-    order,
-    isBank,
-    senderAddr,
-    recvAddr,
+    const identifier =
+      memberForm.identifier.trim()
+
+    if (!identifier) {
+      setError('Vui lòng nhập tên đăng nhập hoặc email.')
+      return
+    }
+
+    if (inviteMode) {
+
+      if (
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)
+      ) {
+
+        setError('Email không hợp lệ.')
+
+        return
+
+      }
+
+    } else {
+
+      if (!memberForm.fullName.trim()) {
+
+        setError('Vui lòng nhập họ tên nhân viên.')
+
+        return
+
+      }
+
+      if (memberForm.password.length < 8) {
+
+        setError('Mật khẩu phải có ít nhất 8 ký tự.')
+
+        return
+
+      }
+
+    }
+
+    const ok = await runAction(
+
+      async () => {
+
+        if (inviteMode) {
+
+          await adminInviteMember(
+            identifier,
+            memberForm.role,
+            memberForm.perms
+          )
+
+        } else {
+
+          await adminCreateMember({
+            identifier,
+            fullName:
+              memberForm.fullName.trim(),
+            password:
+              memberForm.password,
+            role:
+              memberForm.role,
+            perms:
+              memberForm.perms,
+          })
+
+        }
+
+      },
+
+      inviteMode
+        ? 'Đã tạo lời mời.'
+        : 'Đã tạo tài khoản nhân viên.',
+
+      true
+
+    )
+
+    if (ok) {
+
+      setMemberForm(emptyMember())
+
+    }
+
   }
 
-  // ===== NÚT CHỨC NĂNG =====
+  // ==========================================
+  // MỞ FORM CHỈNH SỬA NHÂN VIÊN
+  // ==========================================
 
-  const actions = (
+  function openEditor(member) {
 
-    <div className="receipt-actions no-print">
+    if (!isUUID(member.user_id)) {
 
-      <button
-        className="btn btn-ghost"
-        onClick={() => navigate('/search-orders')}
-      >
-        {t('receipt.finish')}
-      </button>
+      setError('User ID nhân viên không hợp lệ.')
 
-      <button
-        className="btn btn-ghost"
-        onClick={() => navigate('/create')}
-      >
-        {t('receipt.newOrder')}
-      </button>
+      return
 
-      <button
-        className="btn btn-primary"
-        onClick={() => downloadReceiptPdf({ order })}
-      >
-        Tải / In PDF (1 trang Letter)
-      </button>
+    }
 
-      <button
-        className="btn btn-ghost"
-        onClick={() => window.print()}
-        title="Có thể bị tràn 2 trang trên một số trình duyệt"
-      >
-        In bằng trình duyệt
-      </button>
+    const p = profiles[member.user_id] || {}
 
-    </div>
+    setError('')
+    setSuccess('')
 
-  )
+    setEditing({
 
-  // ===== RECEIPT GỬI HÀNG =====
+      userId: member.user_id,
 
-  if (isCargo) {
+      fullName:
+        p.full_name ||
+        p.display_name ||
+        '',
 
-    return (
+      displayName:
+        p.display_name ||
+        p.full_name ||
+        '',
 
-      <>
+      role:
+        member.role || 'staff',
 
-        <style>
-          {RECEIPT_WRAP_CSS}
-        </style>
+      perms:
+        readPermissions(member),
 
-        {actions}
+      password: '',
 
-        <div className="rcpt-scroll">
+    })
 
-          <div
-            className="rcpt-page"
-            id="receipt-sheet"
-          >
+  }
 
-            <CargoReceipt
-              order={order}
-              senderAddr={senderAddr}
-              recvAddr={recvAddr}
+  // ==========================================
+  // ĐỔI TÊN NHÂN VIÊN
+  // ==========================================
+
+  async function saveMemberName() {
+
+    if (!editing || !isAdmin) return
+
+    if (!editing.fullName.trim()) {
+
+      setError('Họ tên không được để trống.')
+
+      return
+
+    }
+
+    await runAction(
+
+      async () => {
+
+        const uid = requireUUID(editing.userId)
+
+        const name =
+          editing.fullName.trim()
+
+        const display =
+          editing.displayName.trim() || name
+
+        if (uid === user.id) {
+
+          await updateMyName(name, display)
+
+          try {
+            await refreshMembership()
+          } catch {
+            setListWarning(
+              'Đã lưu tên. Hãy tải lại trang.'
+            )
+          }
+
+        } else {
+
+          await updateMemberName(
+            uid,
+            name,
+            display
+          )
+
+        }
+
+      },
+
+      'Đã cập nhật tên nhân viên.',
+
+      true
+
+    )
+
+  }
+
+  // ==========================================
+  // LƯU ROLE
+  // ==========================================
+
+  async function saveRole() {
+
+    if (!editing || !isAdmin) return
+
+    if (editing.userId === user.id) {
+
+      setError(
+        'Không thể tự thay đổi vai trò của mình.'
+      )
+
+      return
+
+    }
+
+    await runAction(
+
+      () => setMemberRole(
+        requireUUID(editing.userId),
+        editing.role
+      ),
+
+      'Đã cập nhật vai trò nhân viên.',
+
+      true
+
+    )
+
+  }
+
+  // ==========================================
+  // LƯU QUYỀN
+  // ==========================================
+
+  async function savePermissions() {
+
+    if (!editing || !isAdmin) return
+
+    if (editing.userId === user.id) {
+
+      setError(
+        'Không thể tự thay đổi quyền của mình.'
+      )
+
+      return
+
+    }
+
+    await runAction(
+
+      () => setMemberPermissions(
+        requireUUID(editing.userId),
+        editing.perms
+      ),
+
+      'Đã cập nhật quyền nhân viên.',
+
+      true
+
+    )
+
+  }
+
+  // ==========================================
+  // KHÓA / MỞ KHÓA
+  // ==========================================
+
+  async function toggleMember(member) {
+
+    if (
+      !isAdmin ||
+      !isUUID(member.user_id)
+    ) return
+
+    if (member.user_id === user.id) {
+
+      setError(
+        'Không thể tự khóa tài khoản của mình.'
+      )
+
+      return
+
+    }
+
+    const active =
+      member.active === false
+
+    if (
+      !window.confirm(
+        active
+          ? 'Mở khóa tài khoản này?'
+          : 'Bạn có chắc muốn khóa tài khoản này?'
+      )
+    ) return
+
+    await runAction(
+
+      () => setMemberActive(
+        requireUUID(member.user_id),
+        active
+      ),
+
+      active
+        ? 'Đã mở khóa tài khoản.'
+        : 'Đã khóa tài khoản.',
+
+      true
+
+    )
+
+  }
+
+  // ==========================================
+  // ĐẶT LẠI MẬT KHẨU
+  // ==========================================
+
+  async function resetPassword() {
+
+    if (
+      !editing ||
+      !isAdmin ||
+      editing.userId === user.id
+    ) return
+
+    if (editing.password.length < 8) {
+
+      setError(
+        'Mật khẩu mới phải có ít nhất 8 ký tự.'
+      )
+
+      return
+
+    }
+
+    if (
+      !window.confirm(
+        'Bạn có chắc muốn đặt lại mật khẩu nhân viên?'
+      )
+    ) return
+
+    const ok = await runAction(
+
+      () => adminResetMemberPassword(
+        requireUUID(editing.userId),
+        editing.password
+      ),
+
+      'Đã đặt lại mật khẩu.'
+
+    )
+
+    if (ok) {
+
+      setEditField('password', '')
+
+    }
+
+  }
+
+  // ==========================================
+  // XÓA THÀNH VIÊN
+  // ==========================================
+
+  async function deleteMember(member) {
+
+    if (
+      !isAdmin ||
+      !isUUID(member.user_id)
+    ) return
+
+    if (member.user_id === user.id) {
+
+      setError(
+        'Không thể tự xóa tài khoản của mình.'
+      )
+
+      return
+
+    }
+
+    if (
+      !window.confirm(
+        'Bạn có chắc muốn xóa thành viên này khỏi công ty?'
+      )
+    ) return
+
+    const ok = await runAction(
+
+      () => removeMember(
+        requireUUID(member.user_id)
+      ),
+
+      'Đã xóa thành viên khỏi công ty.',
+
+      true
+
+    )
+
+    if (
+      ok &&
+      editing?.userId === member.user_id
+    ) {
+
+      setEditing(null)
+
+    }
+
+  }
+
+  // ==========================================
+  // GIAO DIỆN
+  // ==========================================
+
+  return (
+
+    <div className="company-page">
+
+      <style>{COMPANY_CSS}</style>
+
+      <div className="company-heading">
+
+        Company &amp; Members
+
+      </div>
+
+      {error && (
+
+        <div className="company-error">
+
+          {error}
+
+        </div>
+
+      )}
+
+      {success && (
+
+        <div className="company-success">
+
+          {success}
+
+        </div>
+
+      )}
+
+      {/* ================================= */}
+      {/* THÔNG TIN CÔNG TY                 */}
+      {/* ================================= */}
+
+      <section className="company-panel">
+
+        <div className="company-title">
+
+          THÔNG TIN CÔNG TY
+
+        </div>
+
+        <div className="company-grid">
+
+          <div className="company-field company-full">
+
+            <label>Tên công ty</label>
+
+            <input
+              value={companyForm.name}
+              disabled={!isAdmin || busy}
+              onChange={(e) =>
+                setCompanyField(
+                  'name',
+                  e.target.value
+                )
+              }
+            />
+
+          </div>
+
+          <div className="company-field company-full">
+
+            <label>Địa chỉ</label>
+
+            <input
+              value={companyForm.address}
+              disabled={!isAdmin || busy}
+              onChange={(e) =>
+                setCompanyField(
+                  'address',
+                  e.target.value
+                )
+              }
+            />
+
+          </div>
+
+          <div className="company-field">
+
+            <label>Số điện thoại</label>
+
+            <input
+              type="tel"
+              value={companyForm.phone}
+              disabled={!isAdmin || busy}
+              onChange={(e) =>
+                setCompanyField(
+                  'phone',
+                  e.target.value
+                )
+              }
+            />
+
+          </div>
+
+          <div className="company-field">
+
+            <label>Đơn vị tiền tệ</label>
+
+            <select
+              value={companyForm.currency}
+              disabled={!isAdmin || busy}
+              onChange={(e) =>
+                setCompanyField(
+                  'currency',
+                  e.target.value
+                )
+              }
+            >
+
+              {!['USD', 'VND'].includes(
+                companyForm.currency
+              ) && (
+
+                <option
+                  value={companyForm.currency}
+                >
+                  {companyForm.currency}
+                </option>
+
+              )}
+
+              <option value="USD">USD</option>
+              <option value="VND">VND</option>
+
+            </select>
+
+          </div>
+
+          <div className="company-field company-full">
+
+            <label>Logo URL</label>
+
+            <input
+              value={companyForm.logo_url}
+              disabled={!isAdmin || busy}
+              onChange={(e) =>
+                setCompanyField(
+                  'logo_url',
+                  e.target.value
+                )
+              }
+            />
+
+          </div>
+
+          <div className="company-field company-full">
+
+            <label>Ghi chú cuối biên nhận</label>
+
+            <textarea
+              value={companyForm.receipt_footer}
+              disabled={!isAdmin || busy}
+              onChange={(e) =>
+                setCompanyField(
+                  'receipt_footer',
+                  e.target.value
+                )
+              }
             />
 
           </div>
 
         </div>
 
-      </>
+        {isAdmin && (
+
+          <div className="company-buttons">
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={saveCompany}
+            >
+
+              Lưu thông tin công ty
+
+            </button>
+
+          </div>
+
+        )}
+
+      </section>
+
+      {/* ================================= */}
+      {/* TẠO TÀI KHOẢN NHÂN VIÊN            */}
+      {/* ================================= */}
+
+      {isSuperAdmin && (
+
+        <section className="company-panel">
+
+          <div className="company-title">
+
+            THÊM NHÂN VIÊN
+
+          </div>
+
+          <form onSubmit={createMember}>
+
+            <div className="company-field">
+
+              <label>Hình thức</label>
+
+              <select
+                value={
+                  inviteMode
+                    ? 'invite'
+                    : 'create'
+                }
+                disabled={busy}
+                onChange={(e) => {
+
+                  setInviteMode(
+                    e.target.value === 'invite'
+                  )
+
+                  setMemberForm(emptyMember())
+
+                }}
+              >
+
+                <option value="create">
+
+                  Tạo tài khoản trực tiếp
+
+                </option>
+
+                <option value="invite">
+
+                  Mời bằng Email
+
+                </option>
+
+              </select>
+
+            </div>
+
+            <div
+              className="company-grid"
+              style={{ marginTop: 12 }}
+            >
+
+              <div className="company-field">
+
+                <label>
+
+                  {inviteMode
+                    ? 'Email'
+                    : 'Username / Email'}
+
+                </label>
+
+                <input
+                  type={inviteMode ? 'email' : 'text'}
+                  value={memberForm.identifier}
+                  disabled={busy}
+                  autoComplete="off"
+                  required
+                  onChange={(e) =>
+                    setMemberField(
+                      'identifier',
+                      e.target.value
+                    )
+                  }
+                />
+
+              </div>
+
+              {!inviteMode && (
+
+                <>
+
+                  <div className="company-field">
+
+                    <label>Họ tên nhân viên</label>
+
+                    <input
+                      value={memberForm.fullName}
+                      disabled={busy}
+                      required
+                      onChange={(e) =>
+                        setMemberField(
+                          'fullName',
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
+
+                  <div className="company-field">
+
+                    <label>Mật khẩu</label>
+
+                    <input
+                      type="password"
+                      value={memberForm.password}
+                      minLength={8}
+                      autoComplete="new-password"
+                      disabled={busy}
+                      required
+                      onChange={(e) =>
+                        setMemberField(
+                          'password',
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
+
+                </>
+
+              )}
+
+              <div className="company-field">
+
+                <label>Vai trò</label>
+
+                <RoleSelect
+                  value={memberForm.role}
+                  disabled={busy}
+                  onChange={(v) =>
+                    setMemberField('role', v)
+                  }
+                />
+
+              </div>
+
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+
+              <b>Phân quyền nhân viên</b>
+
+            </div>
+
+            <PermissionFields
+              value={memberForm.perms}
+              disabled={busy}
+              onChange={(v) =>
+                setMemberField('perms', v)
+              }
+            />
+
+            <div className="company-buttons">
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={busy}
+              >
+
+                {busy
+                  ? 'Đang xử lý...'
+                  : inviteMode
+                    ? 'Gửi lời mời'
+                    : '+ Tạo nhân viên'}
+
+              </button>
+
+            </div>
+
+          </form>
+
+        </section>
+
+      )}
+
+      {/* ================================= */}
+      {/* DANH SÁCH NHÂN VIÊN                */}
+      {/* ================================= */}
+
+      {isAdmin && (
+
+        <section className="company-panel">
+
+          <div className="company-member-head">
+
+            <div className="company-title">
+
+              DANH SÁCH NHÂN VIÊN ({members.length})
+
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy || listLoading}
+              onClick={loadMembers}
+            >
+
+              Làm mới
+
+            </button>
+
+          </div>
+
+          {listWarning && (
+
+            <div className="company-error">
+
+              {listWarning}
+
+            </div>
+
+          )}
+
+          {listLoading ? (
+
+            <div className="company-muted">
+
+              Đang tải danh sách nhân viên...
+
+            </div>
+
+          ) : members.length === 0 ? (
+
+            <div className="company-muted">
+
+              Chưa có nhân viên.
+
+            </div>
+
+          ) : members.map((member, index) => {
+
+            const uid = member.user_id
+
+            const validId = isUUID(uid)
+
+            const profile = profiles[uid] || {}
+
+            const self = uid === user.id
+
+            const active =
+              member.active !== false
+
+            const name =
+              profile.display_name ||
+              profile.full_name ||
+              profile.username ||
+              member.email ||
+              'Chưa có tên'
+
+            const opened =
+              validId &&
+              editing?.userId === uid
+
+            return (
+
+              <div
+                className="company-member"
+                key={uid || index}
+              >
+
+                <div className="company-member-head">
+
+                  <div>
+
+                    <div className="company-member-name">
+
+                      {name}
+
+                      {self ? ' (Bạn)' : ''}
+
+                    </div>
+
+                    <div className="company-member-email">
+
+                      {profile.username ||
+                        member.email ||
+                        '—'}
+
+                    </div>
+
+                    <div className="company-muted">
+
+                      Vai trò: {member.role || 'staff'}
+
+                    </div>
+
+                  </div>
+
+                  <span
+                    className={
+                      'company-badge ' +
+                      (
+                        active
+                          ? 'company-active'
+                          : 'company-inactive'
+                      )
+                    }
+                  >
+
+                    {active
+                      ? 'Hoạt động'
+                      : 'Đã khóa'}
+
+                  </span>
+
+                </div>
+
+                {!validId && (
+
+                  <div className="company-error">
+
+                    User ID không hợp lệ.
+
+                    Không thể chỉnh sửa tài khoản này.
+
+                  </div>
+
+                )}
+
+                <div className="company-buttons">
+
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={busy || !validId}
+                    onClick={() => {
+
+                      if (opened) {
+
+                        setEditing(null)
+
+                      } else {
+
+                        openEditor(member)
+
+                      }
+
+                    }}
+                  >
+
+                    {opened
+                      ? 'Đóng'
+                      : 'Chỉnh sửa'}
+
+                  </button>
+
+                  {!self && (
+
+                    <>
+
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        disabled={busy || !validId}
+                        onClick={() =>
+                          toggleMember(member)
+                        }
+                      >
+
+                        {active
+                          ? 'Khóa tài khoản'
+                          : 'Mở khóa'}
+
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-ghost company-danger"
+                        disabled={busy || !validId}
+                        onClick={() =>
+                          deleteMember(member)
+                        }
+                      >
+
+                        Xóa
+
+                      </button>
+
+                    </>
+
+                  )}
+
+                </div>
+
+                {/* ========================= */}
+                {/* SỬA NHÂN VIÊN              */}
+                {/* ========================= */}
+
+                {opened && (
+
+                  <div className="company-editor">
+
+                    <div className="company-grid">
+
+                      <div className="company-field">
+
+                        <label>Họ tên</label>
+
+                        <input
+                          value={editing.fullName}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setEditField(
+                              'fullName',
+                              e.target.value
+                            )
+                          }
+                        />
+
+                      </div>
+
+                      <div className="company-field">
+
+                        <label>Tên hiển thị</label>
+
+                        <input
+                          value={editing.displayName}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setEditField(
+                              'displayName',
+                              e.target.value
+                            )
+                          }
+                        />
+
+                      </div>
+
+                    </div>
+
+                    <div className="company-buttons">
+
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busy}
+                        onClick={saveMemberName}
+                      >
+
+                        Lưu tên
+
+                      </button>
+
+                    </div>
+
+                    {!self && (
+
+                      <>
+
+                        <div
+                          className="company-field"
+                          style={{ marginTop: 18 }}
+                        >
+
+                          <label>Vai trò</label>
+
+                          <RoleSelect
+                            value={editing.role}
+                            disabled={busy}
+                            onChange={(v) =>
+                              setEditField(
+                                'role',
+                                v
+                              )
+                            }
+                          />
+
+                        </div>
+
+                        <div className="company-buttons">
+
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={busy}
+                            onClick={saveRole}
+                          >
+
+                            Lưu vai trò
+
+                          </button>
+
+                        </div>
+
+                        <div style={{ marginTop: 18 }}>
+
+                          <b>Phân quyền</b>
+
+                        </div>
+
+                        <PermissionFields
+                          value={editing.perms}
+                          disabled={busy}
+                          onChange={(v) =>
+                            setEditField(
+                              'perms',
+                              v
+                            )
+                          }
+                        />
+
+                        <div className="company-buttons">
+
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={busy}
+                            onClick={savePermissions}
+                          >
+
+                            Lưu phân quyền
+
+                          </button>
+
+                        </div>
+
+                        <div
+                          className="company-field"
+                          style={{ marginTop: 18 }}
+                        >
+
+                          <label>Mật khẩu mới</label>
+
+                          <input
+                            type="password"
+                            value={editing.password}
+                            disabled={busy}
+                            autoComplete="new-password"
+                            placeholder="Ít nhất 8 ký tự"
+                            onChange={(e) =>
+                              setEditField(
+                                'password',
+                                e.target.value
+                              )
+                            }
+                          />
+
+                        </div>
+
+                        <div className="company-buttons">
+
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            disabled={busy}
+                            onClick={resetPassword}
+                          >
+
+                            Đặt lại mật khẩu
+
+                          </button>
+
+                        </div>
+
+                      </>
+
+                    )}
+
+                  </div>
+
+                )}
+
+              </div>
+
+            )
+
+          })}
+
+        </section>
+
+      )}
+
+      {/* ================================= */}
+      {/* DANH SÁCH LỜI MỜI                  */}
+      {/* ================================= */}
+
+      {isAdmin && (
+
+        <section className="company-panel">
+
+          <div className="company-title">
+
+            DANH SÁCH LỜI MỜI
+
+          </div>
+
+          {invitations.length === 0 ? (
+
+            <div className="company-muted">
+
+              {listLoading
+                ? 'Đang tải...'
+                : 'Không có lời mời.'}
+
+            </div>
+
+          ) : invitations.map((invite, index) => (
+
+            <div
+              key={invite.id || index}
+              className="company-member"
+            >
+
+              <div className="company-member-head">
+
+                <div>
+
+                  <div className="company-member-name">
+
+                    {invite.email}
+
+                  </div>
+
+                  <div className="company-muted">
+
+                    Vai trò: {invite.role}
+
+                  </div>
+
+                </div>
+
+                <span
+                  className={
+                    'company-badge ' +
+                    (
+                      invite.accepted
+                        ? 'company-active'
+                        : ''
+                    )
+                  }
+                >
+
+                  {invite.accepted
+                    ? 'Đã chấp nhận'
+                    : 'Đang chờ'}
+
+                </span>
+
+              </div>
+
+            </div>
+
+          ))}
+
+        </section>
+
+      )}
+
+      {/* ================================= */}
+      {/* QUẢNG CÁO CÔNG TY                  */}
+      {/* ================================= */}
+
+      {isAdmin && (
+
+        <section className="company-panel">
+
+          <div className="company-title">
+
+            QUẢNG CÁO CÔNG TY
+
+          </div>
+
+          <div className="company-grid">
+
+            <div className="company-field">
+
+              <label>Quảng cáo bên trái</label>
+
+              <textarea
+                value={ads.ad_left}
+                disabled={busy}
+                onChange={(e) =>
+                  setAds((old) => ({
+                    ...old,
+                    ad_left: e.target.value,
+                  }))
+                }
+              />
+
+            </div>
+
+            <div className="company-field">
+
+              <label>Quảng cáo bên phải</label>
+
+              <textarea
+                value={ads.ad_right}
+                disabled={busy}
+                onChange={(e) =>
+                  setAds((old) => ({
+                    ...old,
+                    ad_right: e.target.value,
+                  }))
+                }
+              />
+
+            </div>
+
+          </div>
+
+          <div className="company-buttons">
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={saveAds}
+            >
+
+              Lưu quảng cáo
+
+            </button>
+
+          </div>
+
+        </section>
+
+      )}
+
+    </div>
+
+  )
+
+}
+
+// ============================================
+// COMPANY MAIN
+// KHÔNG SỬ DỤNG useParams()
+// KHÔNG GỌI fetchOrder()
+// ============================================
+
+export default function Company() {
+
+  const {
+
+    user,
+
+    loading,
+
+    memberLoading,
+
+    membership,
+
+    company,
+
+    isAdmin,
+
+    isSuperAdmin,
+
+    refreshMembership,
+
+  } = useAuth()
+
+  // Chờ xác thực và dữ liệu công ty
+
+  if (
+    loading ||
+    (memberLoading && !membership)
+  ) {
+
+    return (
+
+      <div className="empty">
+
+        Đang tải thông tin công ty...
+
+      </div>
 
     )
 
   }
 
-  // ===== RECEIPT GỬI TIỀN =====
+  if (!user) {
 
-  return (
+    return (
 
-    <>
+      <div className="banner err">
 
-      <style>
-        {RECEIPT_WRAP_CSS}
-      </style>
-
-      {actions}
-
-      <div className="rcpt-scroll">
-
-        <div
-          className="rcpt-page"
-          id="receipt-sheet"
-        >
-
-          {/* ===== BẢN CHÍNH ===== */}
-
-          <Header
-            order={order}
-            title="CUSTOMER RECEIPT"
-          />
-
-          <Parties {...parts} />
-
-          <Signs />
-
-          {/* ===== ĐIỀU KHOẢN ===== */}
-
-          <div className="rcpt-legal">
-
-            {LEGAL.map((s, i) => (
-
-              <div className="rcpt-legal-sec" key={i}>
-
-                <div className="rcpt-legal-ttl">
-
-                  {s.en} / {s.vi}
-
-                </div>
-
-                {s.paras.map((p, j) => (
-
-                  <div
-                    className={
-                      p.en
-                        ? 'rcpt-legal-en'
-                        : 'rcpt-legal-vi'
-                    }
-                    key={j}
-                  >
-
-                    {p.text}
-
-                  </div>
-
-                ))}
-
-              </div>
-
-            ))}
-
-          </div>
-
-          {/* ===== BẢN SAO ===== */}
-
-          <div className="rcpt-copydiv">
-
-            COPY / BẢN SAO
-
-          </div>
-
-          <table className="rcpt-copymeta">
-
-            <tbody>
-
-              <tr>
-
-                <td>
-                  <b>Order No:</b> {order.code}
-                </td>
-
-                <td>
-                  <b>Date / Ngày:</b> {fdate(order.createdAt)}
-                </td>
-
-                <td>
-                  <b>Employee / Nhân viên:</b> {order.employee || '—'}
-                </td>
-
-              </tr>
-
-            </tbody>
-
-          </table>
-
-          <Parties {...parts} />
-
-          <Signs />
-
-        </div>
+        Vui lòng đăng nhập.
 
       </div>
 
-    </>
+    )
+
+  }
+
+  // Lấy Company ID từ membership
+  // Không lấy ID từ đường dẫn
+
+  const companyId =
+
+    membership?.company_id ||
+
+    company?.id ||
+
+    null
+
+  // Không cho phép undefined vào Supabase
+
+  if (!isUUID(companyId)) {
+
+    return (
+
+      <div className="company-page">
+
+        <style>{COMPANY_CSS}</style>
+
+        <div className="company-error">
+
+          Không tìm thấy thông tin công ty
+          của tài khoản đang đăng nhập.
+
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => refreshMembership()}
+        >
+
+          Tải lại thông tin công ty
+
+        </button>
+
+      </div>
+
+    )
+
+  }
+
+  return (
+
+    <CompanyForm
+
+      key={`${user.id}:${companyId}`}
+
+      companyId={companyId}
+
+      company={company}
+
+      user={user}
+
+      isAdmin={isAdmin}
+
+      isSuperAdmin={isSuperAdmin}
+
+      refreshMembership={refreshMembership}
+
+    />
 
   )
 
