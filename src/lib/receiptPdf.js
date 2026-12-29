@@ -445,7 +445,6 @@ function prepareClone(original) {
   sheet.id = 'receipt-pdf-v7'
   sheet.setAttribute('aria-hidden', 'true')
 
-  // Chỉ xóa chữ trong ô phân cách. Nội dung biên nhận bên dưới vẫn còn.
   sheet.querySelectorAll('.rcpt-copydiv').forEach((divider) => {
     divider.textContent = ''
   })
@@ -454,9 +453,7 @@ function prepareClone(original) {
     el.remove()
   })
 
-  const nodes = [sheet, ...sheet.querySelectorAll('*')]
-
-  for (const node of nodes) {
+  for (const node of [sheet, ...sheet.querySelectorAll('*')]) {
     const className = node.getAttribute('class')
 
     if (className) {
@@ -464,7 +461,7 @@ function prepareClone(original) {
       node.setAttribute('class', classes.map((name) => `pdf-${name}`).join(' '))
     }
 
-    // Giữ thuộc tính mà JsBarcode tạo trên SVG.
+    // Giữ các thuộc tính barcode trên SVG.
     if (node.namespaceURI === 'http://www.w3.org/2000/svg') continue
 
     if (node.tagName !== 'COL') node.removeAttribute('style')
@@ -827,7 +824,7 @@ const PRINT_PAGE_HTML = `
         <button id="print-button" type="button" disabled>In biên nhận</button>
         <button id="close-button" type="button">Đóng</button>
       </div>
-      <div id="status" role="status">Đang chuẩn bị biên nhận...</div>
+      <div id="status" role="status">Đang hiển thị biên nhận...</div>
       <main id="letter">
         <img id="receipt-image" alt="BN Logistics Receipt">
       </main>
@@ -835,67 +832,129 @@ const PRINT_PAGE_HTML = `
   </html>
 `
 
-export async function printReceiptBrowser({ order } = {}) {
-  if (!document.getElementById('receipt-sheet')) {
-    alert('Không tìm thấy biên nhận.')
-    return
-  }
+function showPrintReadyDialog(pageImage, orderCode) {
+  document.getElementById('bn-receipt-print-ready')?.remove()
 
-  // Mở trong sự kiện bấm nút trước khi tải html2canvas.
-  const printWindow = window.open('', '_blank')
+  const dialog = document.createElement('dialog')
+  dialog.id = 'bn-receipt-print-ready'
+  dialog.setAttribute('aria-labelledby', 'bn-receipt-print-title')
+  dialog.style.cssText = `
+    width: min(360px, calc(100% - 32px));
+    box-sizing: border-box;
+    padding: 20px;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    background: #fff;
+    color: #111827;
+    font: 16px/1.4 Arial, sans-serif;
+  `
 
-  if (!printWindow) {
-    alert('Trình duyệt đang chặn cửa sổ in. Vui lòng cho phép mở cửa sổ mới.')
-    return
-  }
+  const title = document.createElement('h2')
+  title.id = 'bn-receipt-print-title'
+  title.textContent = 'Biên nhận đã sẵn sàng'
+  title.style.cssText = 'font-size: 18px; margin: 0 0 12px;'
 
-  try {
-    const printDoc = printWindow.document
-    printDoc.open()
-    printDoc.write(PRINT_PAGE_HTML)
-    printDoc.close()
+  const message = document.createElement('p')
+  message.textContent = 'Bấm Mở bản in, sau đó bấm In biên nhận.'
+  message.style.margin = '0 0 16px'
 
-    const printButton = printDoc.getElementById('print-button')
-    const closeButton = printDoc.getElementById('close-button')
-    const image = printDoc.getElementById('receipt-image')
-    const status = printDoc.getElementById('status')
+  const actions = document.createElement('div')
+  actions.style.cssText = 'display: flex; flex-wrap: wrap; gap: 8px;'
 
-    closeButton.onclick = () => printWindow.close()
+  const openButton = document.createElement('button')
+  openButton.type = 'button'
+  openButton.textContent = 'Mở bản in'
+  openButton.style.cssText = `
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: #111827;
+    color: #fff;
+    font: inherit;
+  `
 
-    const result = await renderReceiptImage()
-    if (printWindow.closed) return
+  const cancelButton = document.createElement('button')
+  cancelButton.type = 'button'
+  cancelButton.textContent = 'Đóng'
+  cancelButton.style.cssText = `
+    padding: 10px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    color: #111827;
+    font: inherit;
+  `
 
-    printDoc.title = `BN Logistics - ${order?.code || 'Receipt'}`
+  dialog.addEventListener('close', () => dialog.remove(), { once: true })
+  cancelButton.onclick = () => dialog.close()
 
-    await new Promise((resolve, reject) => {
-      image.onload = resolve
-      image.onerror = () => reject(new Error('Không thể hiển thị trang in.'))
-      image.src = createLetterPage(result)
-    })
+  openButton.onclick = () => {
+    const printWindow = window.open('', '_blank')
 
-    if (printWindow.closed) return
-
-    status.style.display = 'none'
-    printButton.disabled = false
-
-    function openPrintDialog() {
-      if (printWindow.closed) return
-      printWindow.focus()
-      printWindow.print()
+    if (!printWindow) {
+      message.textContent =
+        'Safari đang chặn tab in. Cho phép cửa sổ bật lên rồi bấm lại.'
+      return
     }
 
-    printButton.onclick = openPrintDialog
+    try {
+      const printDoc = printWindow.document
+      printDoc.open()
+      printDoc.write(PRINT_PAGE_HTML)
+      printDoc.close()
+      printDoc.title = `BN Logistics - ${orderCode || 'Receipt'}`
 
-    printWindow.setTimeout(() => {
-      try {
-        openPrintDialog()
-      } catch (error) {
-        console.warn('Bấm In biên nhận để tiếp tục:', error)
+      const image = printDoc.getElementById('receipt-image')
+      const status = printDoc.getElementById('status')
+      const printButton = printDoc.getElementById('print-button')
+      const closeButton = printDoc.getElementById('close-button')
+
+      closeButton.onclick = () => printWindow.close()
+
+      printButton.onclick = () => {
+        if (printWindow.closed) return
+        printWindow.focus()
+        printWindow.print()
       }
-    }, 200)
+
+      image.onload = () => {
+        status.style.display = 'none'
+        printButton.disabled = false
+      }
+
+      image.onerror = () => {
+        status.textContent = 'Không thể hiển thị biên nhận. Hãy đóng tab và thử lại.'
+      }
+
+      image.src = pageImage
+      dialog.close()
+    } catch (error) {
+      console.error('Browser Receipt Print Error:', error)
+      if (!printWindow.closed) printWindow.close()
+      message.textContent = 'Không mở được trang in. Anh có thể thử lại.'
+    }
+  }
+
+  actions.append(openButton, cancelButton)
+  dialog.append(title, message, actions)
+  document.body.appendChild(dialog)
+
+  try {
+    dialog.showModal()
+  } catch (error) {
+    dialog.remove()
+    throw error
+  }
+}
+
+export async function printReceiptBrowser({ order } = {}) {
+  try {
+    // Dựng ảnh xong trên tab hiện tại, rồi mới cho mở tab in.
+    const result = await renderReceiptImage()
+    const pageImage = createLetterPage(result)
+    showPrintReadyDialog(pageImage, order?.code)
   } catch (error) {
     console.error('Browser Receipt Print Error:', error)
-    if (!printWindow.closed) printWindow.close()
-    alert(`Lỗi in biên nhận: ${error.message || String(error)}`)
+    alert(`Lỗi chuẩn bị biên nhận: ${error.message || String(error)}`)
   }
 }
