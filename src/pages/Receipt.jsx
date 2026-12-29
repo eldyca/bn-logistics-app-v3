@@ -6,14 +6,28 @@ const MONEY_BROWSER_PRINT_CSS = `
     }
 
     html,
-    body,
-    body :has(#receipt-sheet.money-receipt) {
+    body {
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
+      background: #fff !important;
+    }
+
+    /* ---- Cơ chế ẩn app shell: dựa trên class, KHÔNG dùng :has() ---- */
+    .print-mode body > *:not(.print-keep),
+    .print-mode body .print-hide {
+      display: none !important;
+    }
+
+    .print-mode body .print-keep {
       display: block !important;
       position: static !important;
       inset: auto !important;
       box-sizing: border-box !important;
       width: 100% !important;
-      min-width: 0 !important;
       max-width: 100% !important;
       height: auto !important;
       min-height: 0 !important;
@@ -23,25 +37,23 @@ const MONEY_BROWSER_PRINT_CSS = `
       overflow: visible !important;
       transform: none !important;
       contain: none !important;
-      background: #fff !important;
+      background: transparent !important;
       break-before: auto !important;
       break-after: auto !important;
       break-inside: auto !important;
     }
 
-    body > :not(:has(#receipt-sheet.money-receipt)):not(#receipt-sheet),
-    body :has(#receipt-sheet.money-receipt)
-      > :not(:has(#receipt-sheet.money-receipt)):not(#receipt-sheet),
     .no-print {
       display: none !important;
     }
 
+    /* ---- Bản thân tờ receipt ---- */
     #receipt-sheet.money-receipt {
       display: block !important;
       position: static !important;
       box-sizing: border-box !important;
       width: 100% !important;
-      max-width: 7.7in !important;
+      max-width: 7.6in !important;      /* buffer an toàn so với 7.87in khả dụng */
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
@@ -52,7 +64,9 @@ const MONEY_BROWSER_PRINT_CSS = `
       overflow: visible !important;
       transform: none !important;
       background: #fff !important;
-      font: 8.25pt/1.1 "Times New Roman", Times, serif !important;
+      font: 8.25pt/1.12 "Times New Roman", Times, serif !important;
+      print-color-adjust: exact !important;
+      -webkit-print-color-adjust: exact !important;
     }
 
     #receipt-sheet.money-receipt,
@@ -111,14 +125,7 @@ const MONEY_BROWSER_PRINT_CSS = `
       font-size: 7.75pt !important;
       line-height: 1.08 !important;
       text-align: left !important;
-    }
-
-    #receipt-sheet.money-receipt .rcpt-metarow td {
-      width: 25% !important;
-    }
-
-    #receipt-sheet.money-receipt .rcpt-copymeta td {
-      width: 33.333% !important;
+      width: auto !important;            /* để fixed-layout tự chia, không hardcode % */
     }
 
     #receipt-sheet.money-receipt .rcpt-grid :is(th, td) {
@@ -135,7 +142,7 @@ const MONEY_BROWSER_PRINT_CSS = `
       margin: 0 !important;
       padding: 0 !important;
       font-size: 8.25pt !important;
-      line-height: 1.1 !important;
+      line-height: 1.12 !important;
     }
 
     #receipt-sheet.money-receipt .rcpt-line :is(.lk, .lv) {
@@ -144,6 +151,11 @@ const MONEY_BROWSER_PRINT_CSS = `
       line-height: inherit !important;
       white-space: normal !important;
       overflow-wrap: anywhere !important;
+    }
+
+    #receipt-sheet.money-receipt .rcpt-signs {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
     }
 
     #receipt-sheet.money-receipt .rcpt-signs td {
@@ -171,11 +183,15 @@ const MONEY_BROWSER_PRINT_CSS = `
       padding: 0.8mm 0 0 !important;
       border: 0 !important;
       border-top: 1px solid #000 !important;
+      orphans: 2 !important;
+      widows: 2 !important;
     }
 
     #receipt-sheet.money-receipt .rcpt-legal-sec {
       margin: 0 0 0.55mm !important;
       padding: 0 !important;
+      orphans: 2 !important;
+      widows: 2 !important;
     }
 
     #receipt-sheet.money-receipt .rcpt-legal-ttl {
@@ -190,8 +206,10 @@ const MONEY_BROWSER_PRINT_CSS = `
       margin: 0 0 0.2mm !important;
       padding: 0 !important;
       font-size: 7.75pt !important;
-      line-height: 1.08 !important;
+      line-height: 1.16 !important;      /* nới leading cho dễ đọc */
       text-align: left !important;
+      orphans: 2 !important;
+      widows: 2 !important;
     }
 
     #receipt-sheet.money-receipt .rcpt-copydiv {
@@ -203,6 +221,5 @@ const MONEY_BROWSER_PRINT_CSS = `
       padding: 0 !important;
       font-size: 8pt !important;
       line-height: 1.08 !important;
-    }
-  }
-`
+      break-inside: avoid !important;
+      page-break-ins
