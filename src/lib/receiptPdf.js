@@ -78,9 +78,6 @@ const RECEIPT_RENDER_CSS = `
 
   #receipt-pdf-v7 tr {
     display: table-row !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
   }
 
   #receipt-pdf-v7 th,
@@ -89,10 +86,15 @@ const RECEIPT_RENDER_CSS = `
     font-size: 13px !important;
     line-height: 1.15 !important;
     padding: 3px 5px !important;
+    vertical-align: middle !important;
+  }
+
+  #receipt-pdf-v7 tr,
+  #receipt-pdf-v7 th,
+  #receipt-pdf-v7 td {
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
-    vertical-align: middle !important;
   }
 
   #receipt-pdf-v7 th {
@@ -430,6 +432,68 @@ const RECEIPT_RENDER_CSS = `
   }
 `
 
+// Chỉ dùng khi in bằng trình duyệt cho đơn chuyển tiền.
+const MONEY_BROWSER_PRINT_CSS = `
+  #receipt-pdf-v7 .pdf-rcpt-bigttl {
+    font-size: 25px !important;
+    margin: 0 0 4px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-grid th {
+    font-size: 14px !important;
+    line-height: 1.1 !important;
+    padding: 3px 5px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-grid td {
+    padding: 3px 5px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-line {
+    font-size: 13.5px !important;
+    line-height: 1.12 !important;
+    margin: 0 !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-line .pdf-lv {
+    font-weight: 700 !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-metarow td,
+  #receipt-pdf-v7 .pdf-rcpt-copymeta td {
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+    padding: 2px 3px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-signs {
+    margin: 3px 0 2px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-sigline,
+  #receipt-pdf-v7.pdf-compact .pdf-rcpt-sigline {
+    margin: 20px 0 3px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-legal {
+    margin: 3px 0 !important;
+    padding-top: 3px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-legal-sec {
+    margin: 2px 0 !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-legal-ttl {
+    margin: 2px 0 1px !important;
+  }
+
+  #receipt-pdf-v7 .pdf-rcpt-legal-en,
+  #receipt-pdf-v7 .pdf-rcpt-legal-vi {
+    margin: 0 0 1px !important;
+  }
+`
+
 function getReceiptSheet() {
   const sheet = document.getElementById('receipt-sheet')
   if (!sheet) throw new Error('Không tìm thấy biên nhận.')
@@ -461,7 +525,7 @@ function prepareClone(original) {
       node.setAttribute('class', classes.map((name) => `pdf-${name}`).join(' '))
     }
 
-    // Giữ các thuộc tính barcode trên SVG.
+    // Giữ SVG barcode và phần khai báo kích thước cột.
     if (node.namespaceURI === 'http://www.w3.org/2000/svg') continue
 
     if (node.tagName !== 'COL') node.removeAttribute('style')
@@ -542,15 +606,20 @@ function expandCargoText(cargoRoot, getHeight, targetHeight) {
   applyScale(low)
 }
 
-async function renderReceiptImage() {
+async function renderReceiptImage({ largeMoneyPrint = false } = {}) {
   const original = getReceiptSheet()
   const maxWidth = PAGE_WIDTH - PAGE_MARGIN * 2
   const maxHeight = PAGE_HEIGHT - PAGE_MARGIN * 2
   const { default: html2canvas } = await import('html2canvas')
 
   const sheet = prepareClone(original)
+  const cargoRoot = sheet.querySelector('.pdf-crc')
+  const useLargeMoneyPrint = largeMoneyPrint && !cargoRoot
   const style = document.createElement('style')
-  style.textContent = RECEIPT_RENDER_CSS
+
+  style.textContent = useLargeMoneyPrint
+    ? RECEIPT_RENDER_CSS + MONEY_BROWSER_PRINT_CSS
+    : RECEIPT_RENDER_CSS
 
   try {
     document.head.appendChild(style)
@@ -588,16 +657,11 @@ async function renderReceiptImage() {
       await nextFrame()
     }
 
-    expandCargoText(
-      sheet.querySelector('.pdf-crc'),
-      getHeight,
-      availableHeight() - 4,
-    )
-
+    expandCargoText(cargoRoot, getHeight, availableHeight() - 4)
     await nextFrame()
 
     const canvas = await html2canvas(sheet, {
-      scale: 2,
+      scale: useLargeMoneyPrint ? 3 : 2,
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false,
@@ -627,6 +691,7 @@ async function renderReceiptImage() {
       finalH,
       x: (PAGE_WIDTH - finalW) / 2,
       y: PAGE_MARGIN,
+      printDpi: useLargeMoneyPrint ? 300 : 200,
     }
   } finally {
     sheet.remove()
@@ -665,7 +730,7 @@ export async function downloadReceiptPdf({ order } = {}) {
 }
 
 function createLetterPage(result) {
-  const pixelsPerMm = 200 / 25.4
+  const pixelsPerMm = result.printDpi / 25.4
   const page = document.createElement('canvas')
   page.width = Math.round(PAGE_WIDTH * pixelsPerMm)
   page.height = Math.round(PAGE_HEIGHT * pixelsPerMm)
@@ -949,8 +1014,8 @@ function showPrintReadyDialog(pageImage, orderCode) {
 
 export async function printReceiptBrowser({ order } = {}) {
   try {
-    // Dựng ảnh xong trên tab hiện tại, rồi mới cho mở tab in.
-    const result = await renderReceiptImage()
+    // Hoàn tất dựng ảnh ở tab hiện tại trước khi mở tab in.
+    const result = await renderReceiptImage({ largeMoneyPrint: true })
     const pageImage = createLetterPage(result)
     showPrintReadyDialog(pageImage, order?.code)
   } catch (error) {
