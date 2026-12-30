@@ -432,8 +432,7 @@ const RECEIPT_RENDER_CSS = `
   }
 `
 
-// Chỉ dùng khi in bằng trình duyệt cho đơn chuyển tiền.
-const MONEY_BROWSER_PRINT_CSS = `
+const MONEY_RECEIPT_CSS = `
   #receipt-pdf-v7 .pdf-rcpt-bigttl {
     font-size: 25px !important;
     margin: 0 0 4px !important;
@@ -447,6 +446,11 @@ const MONEY_BROWSER_PRINT_CSS = `
 
   #receipt-pdf-v7 .pdf-rcpt-grid td {
     padding: 3px 5px !important;
+  }
+
+  #receipt-pdf-v7.pdf-compact .pdf-rcpt-grid th,
+  #receipt-pdf-v7.pdf-compact .pdf-rcpt-grid td {
+    padding: 2px 5px !important;
   }
 
   #receipt-pdf-v7 .pdf-rcpt-line {
@@ -546,10 +550,10 @@ function prepareClone(original) {
   return sheet
 }
 
-function expandCargoText(cargoRoot, getHeight, targetHeight) {
-  if (!cargoRoot || getHeight() >= targetHeight) return
+function expandReceiptText(root, getHeight, targetHeight) {
+  if (getHeight() >= targetHeight) return
 
-  const nodes = [cargoRoot, ...cargoRoot.querySelectorAll('*')]
+  const nodes = [root, ...root.querySelectorAll('*')]
   const excludedTags = new Set(['COL', 'COLGROUP', 'STYLE', 'SCRIPT'])
 
   const metrics = nodes
@@ -606,7 +610,7 @@ function expandCargoText(cargoRoot, getHeight, targetHeight) {
   applyScale(low)
 }
 
-async function renderReceiptImage({ largeMoneyPrint = false } = {}) {
+async function renderReceiptImage() {
   const original = getReceiptSheet()
   const maxWidth = PAGE_WIDTH - PAGE_MARGIN * 2
   const maxHeight = PAGE_HEIGHT - PAGE_MARGIN * 2
@@ -614,12 +618,11 @@ async function renderReceiptImage({ largeMoneyPrint = false } = {}) {
 
   const sheet = prepareClone(original)
   const cargoRoot = sheet.querySelector('.pdf-crc')
-  const useLargeMoneyPrint = largeMoneyPrint && !cargoRoot
   const style = document.createElement('style')
 
-  style.textContent = useLargeMoneyPrint
-    ? RECEIPT_RENDER_CSS + MONEY_BROWSER_PRINT_CSS
-    : RECEIPT_RENDER_CSS
+  style.textContent = cargoRoot
+    ? RECEIPT_RENDER_CSS
+    : RECEIPT_RENDER_CSS + MONEY_RECEIPT_CSS
 
   try {
     document.head.appendChild(style)
@@ -657,16 +660,25 @@ async function renderReceiptImage({ largeMoneyPrint = false } = {}) {
       await nextFrame()
     }
 
-    expandCargoText(cargoRoot, getHeight, availableHeight() - 4)
+    expandReceiptText(
+      cargoRoot ?? sheet,
+      getHeight,
+      availableHeight() - (cargoRoot ? 4 : 16),
+    )
+
     await nextFrame()
 
+    const captureHeight = Math.ceil(getHeight())
     const canvas = await html2canvas(sheet, {
-      scale: useLargeMoneyPrint ? 3 : 2,
+      // Giới hạn số điểm ảnh khi biên nhận chuyển tiền rất dài.
+      scale: cargoRoot
+        ? 2
+        : Math.min(3, Math.sqrt(10_000_000 / (captureWidth * captureHeight))),
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false,
       windowWidth: 1200,
-      windowHeight: Math.max(1200, Math.ceil(getHeight()) + 20),
+      windowHeight: Math.max(1200, captureHeight + 20),
       scrollX: 0,
       scrollY: 0,
       onclone(clonedDoc) {
@@ -691,7 +703,7 @@ async function renderReceiptImage({ largeMoneyPrint = false } = {}) {
       finalH,
       x: (PAGE_WIDTH - finalW) / 2,
       y: PAGE_MARGIN,
-      printDpi: useLargeMoneyPrint ? 300 : 200,
+      printDpi: cargoRoot ? 200 : 300,
     }
   } finally {
     sheet.remove()
@@ -958,7 +970,7 @@ function showPrintReadyDialog(pageImage, orderCode) {
 
     if (!printWindow) {
       message.textContent =
-        'Safari đang chặn tab in. Cho phép cửa sổ bật lên rồi bấm lại.'
+        'Trình duyệt đang chặn tab in. Cho phép cửa sổ bật lên rồi bấm lại.'
       return
     }
 
@@ -1014,8 +1026,8 @@ function showPrintReadyDialog(pageImage, orderCode) {
 
 export async function printReceiptBrowser({ order } = {}) {
   try {
-    // Hoàn tất dựng ảnh ở tab hiện tại trước khi mở tab in.
-    const result = await renderReceiptImage({ largeMoneyPrint: true })
+    // Dựng ảnh trên tab hiện tại trước khi mở tab in.
+    const result = await renderReceiptImage()
     const pageImage = createLetterPage(result)
     showPrintReadyDialog(pageImage, order?.code)
   } catch (error) {
